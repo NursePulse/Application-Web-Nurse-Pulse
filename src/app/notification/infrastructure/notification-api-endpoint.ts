@@ -4,7 +4,6 @@ import { Observable } from "rxjs";
 import { environment } from "@environments/environment";
 import {
   AlertResponse,
-  AttendAlertRequest,
   CloseAlertRequest,
   CreateAlertRequest,
 } from "./alert-response";
@@ -29,24 +28,15 @@ export class NotificationApiEndpoint {
     return this.http.post<AlertResponse>(this.baseUrl, request);
   }
 
-  acknowledge(id: string, userName: string): Observable<AlertResponse> {
-    const request: AttendAlertRequest = {
-      attendedBy: userName,
-    };
-
-    return this.http.patch<AlertResponse>(
-      `${this.baseUrl}/${id}/attend`,
-      request,
-    );
+  acknowledge(id: string): Observable<AlertResponse> {
+    return this.http.patch<AlertResponse>(`${this.baseUrl}/${id}/attend`, null);
   }
 
   resolve(
     id: string,
-    userName: string,
     note = "Alerta cerrada desde seguimiento clínico.",
   ): Observable<AlertResponse> {
     const request: CloseAlertRequest = {
-      closedBy: userName,
       resolutionNotes: note,
     };
 

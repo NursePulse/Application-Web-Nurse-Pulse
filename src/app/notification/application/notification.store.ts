@@ -15,7 +15,6 @@ import { PatientStore } from "@patient/application/patient.store";
 import { AuthStore } from "@iam/application/auth.store";
 import { UserRole } from "@iam/domain/model/user.entity";
 
-const DEFAULT_ACTOR = "Equipo clínico";
 const ALERT_CLOSING_ROLES: UserRole[] = ["ROLE_DOCTOR", "ROLE_ADMIN"];
 
 interface ClinicalAlertPayload {
@@ -73,7 +72,6 @@ export class NotificationStore {
       type: request.type,
       severity: this.resolveSeverity(request.severity),
       description: request.description,
-      triggeredBy: DEFAULT_ACTOR,
     };
 
     this.api.create(payload).subscribe({
@@ -103,7 +101,6 @@ export class NotificationStore {
       type: this.resolveAlertType(request.sourceType),
       severity: this.resolveSeverity(request.severity),
       description: `${request.title}: ${request.message}`,
-      triggeredBy: DEFAULT_ACTOR,
     };
 
     this.api.create(payload).subscribe({
@@ -127,7 +124,7 @@ export class NotificationStore {
     if (!this.beginAction(alertId)) return;
 
     this.api
-      .acknowledge(alertId, this.currentActor())
+      .acknowledge(alertId)
       .pipe(finalize(() => this.endAction(alertId)))
       .subscribe({
         next: (updated) => {
@@ -156,7 +153,7 @@ export class NotificationStore {
     if (!this.beginAction(alertId)) return;
 
     this.api
-      .resolve(alertId, this.currentActor())
+      .resolve(alertId)
       .pipe(finalize(() => this.endAction(alertId)))
       .subscribe({
         next: (updated) => {
@@ -218,10 +215,6 @@ export class NotificationStore {
     if (severity === AlertSeverity.HIGH) return AlertSeverity.HIGH;
     if (severity === AlertSeverity.LOW) return AlertSeverity.LOW;
     return AlertSeverity.MEDIUM;
-  }
-
-  private currentActor(): string {
-    return this.authStore.user()?.username ?? DEFAULT_ACTOR;
   }
 
   private beginAction(alertId: string): boolean {

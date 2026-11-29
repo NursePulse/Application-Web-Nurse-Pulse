@@ -70,7 +70,6 @@ export class VitalSignStore {
 
     const request = {
       patientId: Number(form.patientId),
-      nurseId: 1,
       heartRate: Number(form.heartRate),
       respiratoryRate: Number(form.respiratoryRate),
       systolicPressure: Number(form.systolic),

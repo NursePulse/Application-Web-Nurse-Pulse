@@ -31,7 +31,12 @@
     <form class="grid-form" (ngSubmit)="save()">
       <label class="form-field">
         <span>{{ 'common.patient' | translate }} *</span>
-        <select name="patientId" [(ngModel)]="form.patientId" required>
+        <select
+          name="patientId"
+          [(ngModel)]="form.patientId"
+          (ngModelChange)="onPatientChange($event)"
+          required
+        >
           <option value="">{{ 'vitals.selectPatient' | translate }}</option>
           @for (p of patientStore.patients(); track p.id) {
           <option [value]="p.id">{{ p.fullName }} - {{ p.roomNumber }}</option>
@@ -49,8 +54,16 @@
         </select>
       </label>
 
-      <label class="form-field span-2">
-        <span>{{ 'sbar.situationField' | translate }}</span>
+      <label
+        class="form-field span-2"
+        [class.field-incomplete]="fieldIncomplete(form.situation)"
+      >
+        <span
+          >{{ 'sbar.situationField' | translate }}
+          @if (fieldIncomplete(form.situation)) {
+          <span class="incomplete-badge">{{ 'sbar.pending' | translate }}</span>
+          }</span
+        >
         <textarea
           name="situation"
           [(ngModel)]="form.situation"
@@ -60,8 +73,16 @@
         ></textarea>
       </label>
 
-      <label class="form-field span-2">
-        <span>{{ 'sbar.backgroundField' | translate }}</span>
+      <label
+        class="form-field span-2"
+        [class.field-incomplete]="fieldIncomplete(form.background)"
+      >
+        <span
+          >{{ 'sbar.backgroundField' | translate }}
+          @if (fieldIncomplete(form.background)) {
+          <span class="incomplete-badge">{{ 'sbar.pending' | translate }}</span>
+          }</span
+        >
         <textarea
           name="background"
           [(ngModel)]="form.background"
@@ -69,10 +90,21 @@
           maxlength="1000"
           required
         ></textarea>
+        @if (backgroundAutofilled()) {
+        <small class="autofill-hint">{{ 'sbar.backgroundAutofilled' | translate }}</small>
+        }
       </label>
 
-      <label class="form-field span-2">
-        <span>{{ 'sbar.assessmentField' | translate }}</span>
+      <label
+        class="form-field span-2"
+        [class.field-incomplete]="fieldIncomplete(form.assessment)"
+      >
+        <span
+          >{{ 'sbar.assessmentField' | translate }}
+          @if (fieldIncomplete(form.assessment)) {
+          <span class="incomplete-badge">{{ 'sbar.pending' | translate }}</span>
+          }</span
+        >
         <textarea
           name="assessment"
           [(ngModel)]="form.assessment"
@@ -82,8 +114,16 @@
         ></textarea>
       </label>
 
-      <label class="form-field span-2">
-        <span>{{ 'sbar.recommendationField' | translate }}</span>
+      <label
+        class="form-field span-2"
+        [class.field-incomplete]="fieldIncomplete(form.recommendation)"
+      >
+        <span
+          >{{ 'sbar.recommendationField' | translate }}
+          @if (fieldIncomplete(form.recommendation)) {
+          <span class="incomplete-badge">{{ 'sbar.pending' | translate }}</span>
+          }</span
+        >
         <textarea
           name="recommendation"
           [(ngModel)]="form.recommendation"
@@ -94,10 +134,17 @@
       </label>
 
       <div class="form-actions">
+        @if (formIncomplete()) {
+        <span class="completeness-hint">{{ 'sbar.completenessHint' | translate }}</span>
+        }
         <button class="btn-secondary" type="button" (click)="cancelForm()">
           {{ 'common.cancel' | translate }}
         </button>
-        <button class="btn-primary" type="submit" [disabled]="store.saving()">
+        <button
+          class="btn-primary"
+          type="submit"
+          [disabled]="store.saving() || formIncomplete()"
+        >
           {{ 'sbar.save' | translate }}
         </button>
       </div>

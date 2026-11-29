@@ -23,6 +23,7 @@ export class SbarListComponent implements OnInit {
 
   showForm = signal(false);
   errorMessage = signal<string | null>(null);
+  backgroundAutofilled = signal(false);
 
   form = this.emptyForm();
 
@@ -49,6 +50,7 @@ export class SbarListComponent implements OnInit {
   openForm(): void {
     if (!this.canManageHandovers()) return;
     this.errorMessage.set(null);
+    this.backgroundAutofilled.set(false);
     this.form = this.emptyForm();
     this.showForm.set(true);
   }
@@ -56,6 +58,43 @@ export class SbarListComponent implements OnInit {
   cancelForm(): void {
     this.errorMessage.set(null);
     this.showForm.set(false);
+  }
+
+  /**
+   * TB-US-01: prefills Antecedentes with the patient's most recent known
+   * background so the nurse doesn't retype it, without touching past
+   * handovers — it only seeds this new draft, which stays editable.
+   */
+  onPatientChange(patientId: string): void {
+    this.backgroundAutofilled.set(false);
+    if (!patientId || this.form.background.trim()) return;
+
+    const previous = this.store
+      .transfers()
+      .filter((t) => t.patientId === patientId && t.background.trim())
+      .sort((a, b) => b.transferredAt.getTime() - a.transferredAt.getTime())[0];
+
+    if (previous) {
+      this.form.background = previous.background;
+      this.backgroundAutofilled.set(true);
+    }
+  }
+
+  /** TB-US-02: a field counts as complete once it meets the same minimum
+   * length required by validateForm(), so the visual indicator and the
+   * actual save validation never disagree. */
+  protected fieldIncomplete(value: string): boolean {
+    return value.trim().length < 8;
+  }
+
+  protected formIncomplete(): boolean {
+    return (
+      !this.form.patientId ||
+      this.fieldIncomplete(this.form.situation) ||
+      this.fieldIncomplete(this.form.background) ||
+      this.fieldIncomplete(this.form.assessment) ||
+      this.fieldIncomplete(this.form.recommendation)
+    );
   }
 
   save(): void {

@@ -9,7 +9,7 @@ import { SignInRequest } from "../infrastructure/sign-in.request";
 import { SignUpRequest } from "../infrastructure/sign-up.request";
 import {
   ForgotPasswordRequest,
-  VerifyCodeRequest,
+  ResetPasswordRequest,
 } from "../infrastructure/forgot-password.request";
 
 const ROLE_TO_VIEW_MODE: Record<UserRole, ViewMode> = {
@@ -62,16 +62,9 @@ export class AuthStore {
     );
   }
 
-  verifyRecoveryCode(request: VerifyCodeRequest) {
+  resetPassword(request: ResetPasswordRequest) {
     this.loading.set(true);
-    return this.api.verifyRecoveryCode(request).pipe(
-      finalize(() => this.loading.set(false)),
-    );
-  }
-
-  resendRecoveryCode(verificationId: string) {
-    this.loading.set(true);
-    return this.api.resendRecoveryCode(verificationId).pipe(
+    return this.api.resetPassword(request).pipe(
       finalize(() => this.loading.set(false)),
     );
   }

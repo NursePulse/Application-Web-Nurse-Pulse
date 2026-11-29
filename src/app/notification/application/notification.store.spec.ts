@@ -61,7 +61,7 @@ describe("NotificationStore alert permissions", () => {
       store.resolve("alert-1");
 
       expect(api.resolve).toHaveBeenCalledTimes(1);
-      expect(api.resolve).toHaveBeenCalledWith("alert-1", "clinical.user");
+      expect(api.resolve).toHaveBeenCalledWith("alert-1");
       expect(store.isActionPending("alert-1")).toBe(true);
     },
   );

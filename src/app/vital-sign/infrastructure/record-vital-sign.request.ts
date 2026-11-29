@@ -1,6 +1,5 @@
 export interface RecordVitalSignRequest {
   patientId: number;
-  nurseId: number;
   heartRate: number;
   respiratoryRate: number;
   systolicPressure: number;

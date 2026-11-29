@@ -27,14 +27,8 @@ export interface CreateAlertRequest {
   type: AlertType;
   severity: AlertSeverity;
   description: string;
-  triggeredBy: string;
-}
-
-export interface AttendAlertRequest {
-  attendedBy: string;
 }
 
 export interface CloseAlertRequest {
-  closedBy: string;
   resolutionNotes: string;
 }

@@ -1,10 +1,9 @@
 import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { Router, RouterLink } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
 import { TranslatePipe } from "@ngx-translate/core";
 import { AuthStore } from "../../../application/auth.store";
-import { PasswordRecoveryMethod } from "../../../infrastructure/forgot-password.request";
 import { LanguageSwitcherComponent } from "@shared/presentation/components/language-switcher/language-switcher";
 
 @Component({
@@ -15,60 +14,43 @@ import { LanguageSwitcherComponent } from "@shared/presentation/components/langu
     styleUrls: ["../sign-in/sign-in.css", "./forgot-password.css"],
 })
 export class ForgotPasswordComponent {
-    private readonly router = inject(Router);
     protected readonly authStore = inject(AuthStore);
 
-    protected method: PasswordRecoveryMethod = "email";
-    protected value = "";
+    protected email = "";
     protected readonly errorKey = signal<string | null>(null);
     protected readonly sent = signal(false);
 
     protected submit(): void {
         if (this.authStore.loading()) return;
 
-        const value = this.value.trim();
-        if (!value) {
+        const email = this.email.trim();
+        if (!email) {
             this.errorKey.set("access.errors.recoveryRequired");
             return;
         }
-        if (this.method === "email" && !/^\S+@\S+\.\S+$/.test(value)) {
+        if (!/^\S+@\S+\.\S+$/.test(email)) {
             this.errorKey.set("access.errors.recoveryEmail");
-            return;
-        }
-        if (this.method === "phone" && !/^\d{9}$/.test(value)) {
-            this.errorKey.set("access.errors.recoveryPhone");
             return;
         }
 
         this.errorKey.set(null);
-        this.authStore.requestPasswordRecovery({ method: this.method, value }).subscribe({
-            next: (response) => this.router.navigate(["/verify-code"], {
-                queryParams: {
-                    verificationId: response.verificationId,
-                    destination: response.maskedDestination,
-                    expiresIn: response.expiresIn,
-                    resendAfter: response.resendAfter,
-                },
-            }),
-            error: (error: unknown) => this.errorKey.set(this.toErrorKey(error)),
+        this.authStore.requestPasswordRecovery({ email }).subscribe({
+            // The backend always responds 200 to avoid user enumeration, so the
+            // success state only tells the user to check their inbox.
+            next: () => this.sent.set(true),
+            error: (error: unknown) => {
+                if (error instanceof HttpErrorResponse && error.status === 0) {
+                    this.errorKey.set("access.errors.network");
+                    return;
+                }
+                this.sent.set(true);
+            },
         });
     }
 
     protected resetForm(): void {
         this.sent.set(false);
-        this.value = "";
-    }
-
-    protected sanitizeValue(): void {
-        if (this.method === "phone") {
-            this.value = this.value.replace(/\D/g, "").slice(0, 9);
-        }
-    }
-
-    private toErrorKey(error: unknown): string {
-        if (error instanceof HttpErrorResponse && error.status === 0) {
-            return "access.errors.network";
-        }
-        return "access.errors.generic";
+        this.errorKey.set(null);
+        this.email = "";
     }
 }

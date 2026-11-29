@@ -8,9 +8,7 @@ import { AuthenticatedUserResponse } from "./authenticated-user-response";
 import { UserResponse } from "./user-response";
 import {
   ForgotPasswordRequest,
-  VerificationStartResponse,
-  VerifyCodeRequest,
-  VerifyCodeResponse,
+  ResetPasswordRequest,
 } from "./forgot-password.request";
 
 @Injectable({ providedIn: "root" })
@@ -30,18 +28,11 @@ export class AuthenticationApiEndpoint {
     return this.http.post<UserResponse>(`${this.baseUrl}/sign-up`, request);
   }
 
-  requestPasswordRecovery(request: ForgotPasswordRequest): Observable<VerificationStartResponse> {
-    return this.http.post<VerificationStartResponse>(`${this.baseUrl}/forgot-password`, request);
+  requestPasswordRecovery(request: ForgotPasswordRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/forgot-password`, request);
   }
 
-  verifyRecoveryCode(request: VerifyCodeRequest): Observable<VerifyCodeResponse> {
-    return this.http.post<VerifyCodeResponse>(`${this.baseUrl}/verify-code`, request);
-  }
-
-  resendRecoveryCode(verificationId: string): Observable<VerificationStartResponse> {
-    return this.http.post<VerificationStartResponse>(`${this.baseUrl}/resend-code`, {
-      verificationId,
-      purpose: "password_recovery",
-    });
+  resetPassword(request: ResetPasswordRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/reset-password`, request);
   }
 }
