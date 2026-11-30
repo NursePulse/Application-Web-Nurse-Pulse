@@ -16,7 +16,18 @@
     </div>
   </div>
 
-  @if (store.actionErrorKey()) {
+  @if (store.actionNotice(); as notice) {
+  <div class="action-notice" role="status" data-testid="alert-action-notice">
+    <span>{{ notice.key | translate: notice.params }}</span>
+    <button
+      type="button"
+      [attr.aria-label]="'common.close' | translate"
+      (click)="store.clearActionNotice()"
+    >
+      &times;
+    </button>
+  </div>
+  } @if (store.actionErrorKey() && !closingAlert()) {
   <div class="action-error" role="alert">
     <span>{{ store.actionErrorKey()! | translate }}</span>
     <button
@@ -139,12 +150,23 @@
       >
         {{ 'alerts.moderate' | translate }}
       </button>
+      <button
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'Cerradas'"
+        (click)="selectedFilter.set('Cerradas')"
+      >
+        {{ 'alerts.closed' | translate }}
+      </button>
     </div>
   </div>
 
   <div class="alerts-grid">
     @for (a of store.filterBy(selectedFilter()); track a.id) {
-    <div class="alert-card" [class.critical]="a.isCritical">
+    <div
+      class="alert-card"
+      [class.critical]="a.isCritical"
+      [attr.data-alert-id]="a.id"
+    >
       <div class="alert-top">
         <div
           class="alert-icon"
@@ -180,6 +202,21 @@
         <strong [attr.data-status]="a.status">{{ a.statusLabel }}</strong>
       </div>
 
+      @if (a.attendedBy) {
+      <p class="trace-line">
+        {{ 'alerts.attendedBy' | translate }}: <strong>{{ a.attendedBy }}</strong>
+        @if (a.attendedAt) { · {{ a.attendedAt | date:'dd/MM/yyyy h:mm a' }} }
+      </p>
+      } @if (a.status === AlertStatus.CLOSED) {
+      <p class="trace-line">
+        {{ 'alerts.closedBy' | translate }}: <strong>{{ a.closedBy }}</strong>
+        @if (a.closedAt) { · {{ a.closedAt | date:'dd/MM/yyyy h:mm a' }} }
+      </p>
+      <p class="trace-line">
+        {{ 'alerts.resolutionReason' | translate }}: {{ a.resolutionNotes }}
+      </p>
+      }
+
       <div class="alert-bottom">
         <span class="alert-time"
           >{{ 'common.generated' | translate }}: {{ a.triggeredAt |
@@ -190,7 +227,9 @@
           @if (a.status === AlertStatus.OPEN) {
           <button
             class="btn-sm"
+            data-testid="attend-button"
             [disabled]="store.isActionPending(a.id)"
+            [attr.aria-busy]="store.isActionPending(a.id)"
             (click)="acknowledge(a.id)"
           >
             {{ (store.isActionPending(a.id) ? 'alerts.processing' :
@@ -199,6 +238,7 @@
           } @if (a.status === AlertStatus.ATTENDED) { @if (canCloseAlerts()) {
           <button
             class="btn-sm resolve"
+            data-testid="resolve-button"
             [disabled]="store.isActionPending(a.id)"
             (click)="resolve(a.id)"
           >
@@ -217,4 +257,96 @@
     <div class="card empty-state">{{ 'alerts.emptyFilter' | translate }}</div>
     }
   </div>
+  @if (closingAlert(); as alert) {
+  <div class="dialog-backdrop">
+    <div
+      class="dialog-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="close-alert-title"
+      data-testid="close-alert-dialog"
+      (keydown.escape)="cancelClosure()"
+    >
+      <h3 id="close-alert-title">{{ 'alerts.closeDialog.title' | translate }}</h3>
+
+      <dl class="dialog-alert-id" data-testid="close-alert-identification">
+        <div>
+          <dt>{{ 'alerts.closeDialog.alertId' | translate }}</dt>
+          <dd>#{{ alert.id }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'common.patient' | translate }}</dt>
+          <dd>{{ alert.patientName }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'common.type' | translate }}</dt>
+          <dd>{{ alert.title }} · {{ alert.severityLabel }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'common.status' | translate }}</dt>
+          <dd>{{ alert.statusLabel }}</dd>
+        </div>
+      </dl>
+
+      <p class="dialog-message">
+        {{ 'alerts.closeDialog.message' | translate: { id: alert.id } }}
+      </p>
+
+      <label class="form-field" for="resolution-notes">
+        <span>{{ 'alerts.closeDialog.reasonLabel' | translate }} *</span>
+        <textarea
+          id="resolution-notes"
+          name="resolutionNotes"
+          data-testid="resolution-notes"
+          rows="4"
+          required
+          [attr.maxlength]="resolutionMaxLength"
+          [placeholder]="'alerts.closeDialog.reasonPlaceholder' | translate"
+          [value]="resolutionNotes()"
+          [disabled]="closingInProgress()"
+          (input)="onResolutionNotesInput($any($event.target).value)"
+        ></textarea>
+      </label>
+      <div class="dialog-hint">
+        @if (resolutionTooLong()) {
+        <span class="dialog-hint-error">{{ 'alerts.resolutionTooLong' | translate }}</span>
+        } @else if (!trimmedResolutionNotes()) {
+        <span>{{ 'alerts.resolutionRequired' | translate }}</span>
+        } @else {
+        <span></span>
+        }
+        <span>{{ trimmedResolutionNotes().length }}/{{ resolutionMaxLength }}</span>
+      </div>
+
+      @if (store.actionErrorKey()) {
+      <div class="form-error" role="alert" data-testid="close-alert-error">
+        {{ store.actionErrorKey()! | translate }}
+      </div>
+      }
+
+      <div class="form-actions">
+        <button
+          class="btn-secondary"
+          type="button"
+          data-testid="cancel-closure"
+          [disabled]="closingInProgress()"
+          (click)="cancelClosure()"
+        >
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button
+          class="btn-primary"
+          type="button"
+          data-testid="confirm-closure"
+          [disabled]="!canConfirmClosure()"
+          [attr.aria-busy]="closingInProgress()"
+          (click)="confirmClosure()"
+        >
+          {{ (closingInProgress() ? 'alerts.processing' :
+          'alerts.closeDialog.confirm') | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+  }
 </div>

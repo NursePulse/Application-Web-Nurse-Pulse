@@ -58,6 +58,25 @@ describe("AuditStore clinical registration", () => {
     },
   );
 
+  it("links the audit entry to the real entity id and patient when they are known", () => {
+    roles.push("ROLE_NURSE");
+    const store = TestBed.inject(AuditStore);
+
+    store.register(AuditAction.ALERT_CREATED, "Alerta sintetica", {
+      entityId: "41",
+      patientId: "7",
+    });
+
+    expect(api.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: "ALERT",
+        entityId: "41",
+        patientId: 7,
+        actionType: "ALERT_TRIGGERED",
+      }),
+    );
+  });
+
   it("does not register an audit entry without a clinical role", () => {
     const store = TestBed.inject(AuditStore);
 

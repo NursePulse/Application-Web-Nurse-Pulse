@@ -36,12 +36,13 @@ export class NotificationApiEndpoint {
     return this.http.patch<AlertResponse>(`${this.baseUrl}/${id}/attend`, {});
   }
 
-  resolve(
-    id: string,
-    note = "Alerta cerrada desde seguimiento clínico.",
-  ): Observable<AlertResponse> {
+  /**
+   * Closes an alert with the mandatory resolution notes (TB-US-07). The
+   * responsible user (closedBy) is resolved by the backend from the session.
+   */
+  resolve(id: string, resolutionNotes: string): Observable<AlertResponse> {
     const request: CloseAlertRequest = {
-      resolutionNotes: note,
+      resolutionNotes: resolutionNotes.trim(),
     };
 
     return this.http.patch<AlertResponse>(

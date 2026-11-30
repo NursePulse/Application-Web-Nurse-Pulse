@@ -9,6 +9,7 @@ import {
 } from "../domain/model/alert.entity";
 import { NotificationApiEndpoint } from "../infrastructure/notification-api-endpoint";
 import { AlertAssembler } from "../infrastructure/alert-assembler";
+import { AlertResponse } from "../infrastructure/alert-response";
 import { AuditStore } from "@audit/application/audit.store";
 import { AuditAction } from "@audit/domain/model/audit-log.entity";
 import { PatientStore } from "@patient/application/patient.store";
@@ -16,6 +17,16 @@ import { AuthStore } from "@iam/application/auth.store";
 import { UserRole } from "@iam/domain/model/user.entity";
 
 const ALERT_CLOSING_ROLES: UserRole[] = ["ROLE_DOCTOR", "ROLE_ADMIN"];
+
+/** Same limit the backend enforces on CloseAlertResource.resolutionNotes. */
+export const RESOLUTION_NOTES_MAX_LENGTH = 255;
+
+export type AlertFilter = "Todas" | "Críticas" | "Moderadas" | "Cerradas";
+
+export interface AlertActionNotice {
+  key: string;
+  params: Record<string, string>;
+}
 
 interface ClinicalAlertPayload {
   patientId: string;
@@ -46,6 +57,8 @@ export class NotificationStore {
   private readonly _pendingAlertIds = signal<ReadonlySet<string>>(new Set());
   private readonly _actionErrorKey = signal<string | null>(null);
   readonly actionErrorKey = this._actionErrorKey.asReadonly();
+  private readonly _actionNotice = signal<AlertActionNotice | null>(null);
+  readonly actionNotice = this._actionNotice.asReadonly();
   readonly saving = signal(false);
 
   loadAlerts(): void {
@@ -84,6 +97,7 @@ export class NotificationStore {
         this.audit.register(
           AuditAction.ALERT_CREATED,
           `Creó alerta para ${alert.patientName}: ${alert.title}`,
+          { entityId: alert.id, patientId: alert.patientId },
         );
         this.saving.set(false);
         onSuccess?.();
@@ -114,12 +128,18 @@ export class NotificationStore {
         this.audit.register(
           AuditAction.ALERT_CREATED,
           `Alerta generada para ${alert.patientName}: ${alert.title}`,
+          { entityId: alert.id, patientId: alert.patientId },
         );
       },
       error: () => this._actionErrorKey.set("alerts.errors.save"),
     });
   }
 
+  /**
+   * OPEN -> ATTENDED. The backend records attendedBy/attendedAt from the
+   * authenticated session and writes the audit entry itself (TB-US-08), so the
+   * client does not register a second, duplicated audit record.
+   */
   acknowledge(alertId: string): void {
     if (!this.beginAction(alertId)) return;
 
@@ -128,46 +148,54 @@ export class NotificationStore {
       .pipe(finalize(() => this.endAction(alertId)))
       .subscribe({
         next: (updated) => {
-          const alert = AlertAssembler.toEntity(
-            updated,
-            this.resolvePatientName(String(updated.patientId)),
-          );
-          this._alerts.update((list) =>
-            list.map((a) => (a.id === alert.id ? alert : a)),
-          );
-          this.audit.register(
-            AuditAction.ALERT_ACKNOWLEDGED,
-            `Atendió alerta de ${alert.patientName}: ${alert.title}`,
-          );
+          this.replaceAlert(updated);
+          this._actionNotice.set({
+            key: "alerts.attendSuccess",
+            params: { id: String(updated.id) },
+          });
         },
         error: (error: unknown) => this.handleActionError(error),
       });
   }
 
-  resolve(alertId: string): void {
+  /**
+   * Closes an alert after the user confirmed it in the closure dialog
+   * (TB-US-07). The resolution notes are mandatory; closedBy/closedAt and the
+   * audit entry are produced by the backend from the authenticated session.
+   */
+  resolve(
+    alertId: string,
+    resolutionNotes: string,
+    onSuccess?: () => void,
+  ): void {
     if (!this.authStore.hasAnyRole(ALERT_CLOSING_ROLES)) {
       this._actionErrorKey.set("alerts.closeForbidden");
+      return;
+    }
+
+    const notes = (resolutionNotes ?? "").trim();
+    if (!notes) {
+      this._actionErrorKey.set("alerts.resolutionRequired");
+      return;
+    }
+    if (notes.length > RESOLUTION_NOTES_MAX_LENGTH) {
+      this._actionErrorKey.set("alerts.resolutionTooLong");
       return;
     }
 
     if (!this.beginAction(alertId)) return;
 
     this.api
-      .resolve(alertId)
+      .resolve(alertId, notes)
       .pipe(finalize(() => this.endAction(alertId)))
       .subscribe({
         next: (updated) => {
-          const alert = AlertAssembler.toEntity(
-            updated,
-            this.resolvePatientName(String(updated.patientId)),
-          );
-          this._alerts.update((list) =>
-            list.map((a) => (a.id === alert.id ? alert : a)),
-          );
-          this.audit.register(
-            AuditAction.ALERT_RESOLVED,
-            `Cerró alerta de ${alert.patientName}: ${alert.title}`,
-          );
+          this.replaceAlert(updated);
+          this._actionNotice.set({
+            key: "alerts.closeSuccess",
+            params: { id: String(updated.id) },
+          });
+          onSuccess?.();
         },
         error: (error: unknown) => this.handleActionError(error),
       });
@@ -181,7 +209,19 @@ export class NotificationStore {
     this._actionErrorKey.set(null);
   }
 
-  filterBy(status: "Todas" | "Críticas" | "Moderadas"): Alert[] {
+  clearActionNotice(): void {
+    this._actionNotice.set(null);
+  }
+
+  findById(alertId: string): Alert | undefined {
+    return this._alerts().find((alert) => alert.id === alertId);
+  }
+
+  filterBy(status: AlertFilter): Alert[] {
+    if (status === "Cerradas") {
+      return this._alerts().filter((a) => a.status === AlertStatus.CLOSED);
+    }
+
     const alerts = this._alerts().filter(
       (a) => a.status !== AlertStatus.CLOSED,
     );
@@ -217,10 +257,21 @@ export class NotificationStore {
     return AlertSeverity.MEDIUM;
   }
 
+  private replaceAlert(updated: AlertResponse): void {
+    const alert = AlertAssembler.toEntity(
+      updated,
+      this.resolvePatientName(String(updated.patientId)),
+    );
+    this._alerts.update((list) =>
+      list.map((a) => (a.id === alert.id ? alert : a)),
+    );
+  }
+
   private beginAction(alertId: string): boolean {
     if (this.isActionPending(alertId)) return false;
 
     this._actionErrorKey.set(null);
+    this._actionNotice.set(null);
     this._pendingAlertIds.update((current) => {
       const next = new Set(current);
       next.add(alertId);
@@ -238,10 +289,34 @@ export class NotificationStore {
   }
 
   private handleActionError(error: unknown): void {
-    const key =
-      error instanceof HttpErrorResponse && error.status === 403
-        ? "alerts.actionForbidden"
-        : "alerts.actionFailed";
-    this._actionErrorKey.set(key);
+    const status = error instanceof HttpErrorResponse ? error.status : -1;
+    const keys: Record<number, string> = {
+      0: "alerts.errors.network",
+      400: "alerts.errors.invalidRequest",
+      401: "alerts.errors.sessionExpired",
+      403: "alerts.actionForbidden",
+      404: "alerts.errors.notFound",
+      409: "alerts.errors.invalidState",
+      422: "alerts.errors.invalidState",
+    };
+    this._actionErrorKey.set(keys[status] ?? "alerts.actionFailed");
+
+    // The alert changed on the server (e.g. already closed by someone else):
+    // reload so the card shows the real state instead of a stale one.
+    if (status === 404 || status === 409 || status === 422) {
+      this.reloadAlertsKeepingError();
+    }
+  }
+
+  private reloadAlertsKeepingError(): void {
+    this.api.getAll().subscribe({
+      next: (res) => {
+        const alerts = AlertAssembler.toEntityList(res, (id) =>
+          this.resolvePatientName(id),
+        ).sort((a, b) => b.triggeredAt.getTime() - a.triggeredAt.getTime());
+        this._alerts.set(alerts);
+      },
+      error: () => undefined,
+    });
   }
 }
