@@ -28,8 +28,12 @@ export class NotificationApiEndpoint {
     return this.http.post<AlertResponse>(this.baseUrl, request);
   }
 
+  /**
+   * OPEN -> ATTENDED. The body is intentionally empty: the backend takes the
+   * actor (attendedBy) and the timestamp from the authenticated session.
+   */
   acknowledge(id: string): Observable<AlertResponse> {
-    return this.http.patch<AlertResponse>(`${this.baseUrl}/${id}/attend`, null);
+    return this.http.patch<AlertResponse>(`${this.baseUrl}/${id}/attend`, {});
   }
 
   resolve(
