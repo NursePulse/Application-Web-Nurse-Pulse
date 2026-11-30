@@ -57,14 +57,26 @@ export class AuditStore {
     });
   }
 
-  register(action: AuditAction, description: string): void {
+  /**
+   * Registers a client-side audit entry. When the audited entity is known, pass
+   * its real id (and patient) so the entry can be traced back to it; otherwise a
+   * random id is used. performedBy is informative only: the backend always
+   * stores the authenticated user. Alert attend/close are audited by the
+   * backend itself and must not be registered here (avoids duplicates).
+   */
+  register(
+    action: AuditAction,
+    description: string,
+    target?: { entityId?: string; patientId?: string | number | null },
+  ): void {
     if (!this.authStore.hasAnyRole(CLINICAL_AUDIT_ROLES)) return;
     const context = this.resolveAuditContext(action);
+    const patientId = Number(target?.patientId);
 
     const request = {
-      patientId: null,
+      patientId: Number.isFinite(patientId) && patientId > 0 ? patientId : null,
       entityType: context.entityType,
-      entityId: crypto.randomUUID(),
+      entityId: target?.entityId || crypto.randomUUID(),
       actionType: context.actionType,
       performedBy: this.authStore.user()?.username ?? DEFAULT_ACTOR,
       performedAt: new Date().toISOString(),

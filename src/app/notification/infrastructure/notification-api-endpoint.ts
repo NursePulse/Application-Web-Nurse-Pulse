@@ -28,16 +28,21 @@ export class NotificationApiEndpoint {
     return this.http.post<AlertResponse>(this.baseUrl, request);
   }
 
+  /**
+   * OPEN -> ATTENDED. The body is intentionally empty: the backend takes the
+   * actor (attendedBy) and the timestamp from the authenticated session.
+   */
   acknowledge(id: string): Observable<AlertResponse> {
-    return this.http.patch<AlertResponse>(`${this.baseUrl}/${id}/attend`, null);
+    return this.http.patch<AlertResponse>(`${this.baseUrl}/${id}/attend`, {});
   }
 
-  resolve(
-    id: string,
-    note = "Alerta cerrada desde seguimiento clínico.",
-  ): Observable<AlertResponse> {
+  /**
+   * Closes an alert with the mandatory resolution notes (TB-US-07). The
+   * responsible user (closedBy) is resolved by the backend from the session.
+   */
+  resolve(id: string, resolutionNotes: string): Observable<AlertResponse> {
     const request: CloseAlertRequest = {
-      resolutionNotes: note,
+      resolutionNotes: resolutionNotes.trim(),
     };
 
     return this.http.patch<AlertResponse>(

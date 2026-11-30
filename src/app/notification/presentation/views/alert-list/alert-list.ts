@@ -1,9 +1,22 @@
-import { Component, computed, inject, OnInit, signal } from "@angular/core";
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  OnInit,
+  signal,
+} from "@angular/core";
 import { DatePipe } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { NotificationStore } from "../../../application/notification.store";
+import { ActivatedRoute, Router } from "@angular/router";
+import {
+  AlertFilter,
+  NotificationStore,
+  RESOLUTION_NOTES_MAX_LENGTH,
+} from "../../../application/notification.store";
 import { PatientStore } from "@patient/application/patient.store";
 import {
+  Alert,
   AlertSeverity,
   AlertStatus,
   AlertType,
@@ -23,6 +36,8 @@ export class AlertListComponent implements OnInit {
   protected patientStore = inject(PatientStore);
   protected authStore = inject(AuthStore);
   private translate = inject(TranslateService);
+  private route = inject(ActivatedRoute, { optional: true });
+  private router = inject(Router, { optional: true });
 
   protected readonly AlertStatus = AlertStatus;
   protected readonly AlertSeverity = AlertSeverity;
@@ -31,7 +46,43 @@ export class AlertListComponent implements OnInit {
     this.authStore.hasAnyRole(["ROLE_DOCTOR", "ROLE_ADMIN"]),
   );
 
-  selectedFilter = signal<"Todas" | "Críticas" | "Moderadas">("Todas");
+  protected readonly resolutionMaxLength = RESOLUTION_NOTES_MAX_LENGTH;
+
+  selectedFilter = signal<AlertFilter>("Todas");
+
+  /** Alert shown in the closure confirmation dialog (TB-US-07). */
+  readonly closingAlert = signal<Alert | null>(null);
+  readonly resolutionNotes = signal("");
+  readonly trimmedResolutionNotes = computed(() =>
+    this.resolutionNotes().trim(),
+  );
+  readonly resolutionTooLong = computed(
+    () => this.trimmedResolutionNotes().length > RESOLUTION_NOTES_MAX_LENGTH,
+  );
+  readonly closingInProgress = computed(() => {
+    const alert = this.closingAlert();
+    return alert !== null && this.store.isActionPending(alert.id);
+  });
+  readonly canConfirmClosure = computed(
+    () =>
+      this.trimmedResolutionNotes().length > 0 &&
+      !this.resolutionTooLong() &&
+      !this.closingInProgress(),
+  );
+
+  /** Alert id requested from the header quick action (?close=<id>). */
+  private readonly requestedCloseId = signal<string | null>(null);
+
+  constructor() {
+    effect(() => {
+      const id = this.requestedCloseId();
+      if (!id) return;
+      const alert = this.store.findById(id);
+      if (!alert) return;
+      this.requestedCloseId.set(null);
+      if (alert.status !== AlertStatus.CLOSED) this.resolve(alert.id);
+    });
+  }
   showForm = signal(false);
   errorMessage = signal<string | null>(null);
 
@@ -44,6 +95,16 @@ export class AlertListComponent implements OnInit {
 
   ngOnInit(): void {
     this.store.clearActionError();
+    this.store.clearActionNotice();
+    const requested = this.route?.snapshot.queryParamMap.get("close");
+    if (requested) {
+      this.requestedCloseId.set(requested);
+      this.router?.navigate([], {
+        queryParams: { close: null },
+        queryParamsHandling: "merge",
+        replaceUrl: true,
+      });
+    }
     this.patientStore.loadPatients();
     this.store.loadAlerts();
   }
@@ -103,9 +164,36 @@ export class AlertListComponent implements OnInit {
     this.store.acknowledge(id);
   }
 
+  /** Opens the closure confirmation dialog. No request is sent yet. */
   resolve(id: string): void {
     if (!this.canCloseAlerts() || this.store.isActionPending(id)) return;
-    this.store.resolve(id);
+    const alert = this.store.findById(id);
+    if (!alert || alert.status === AlertStatus.CLOSED) return;
+
+    this.store.clearActionError();
+    this.resolutionNotes.set("");
+    this.closingAlert.set(alert);
+  }
+
+  /** Cancel: closes the dialog without any request; the alert is untouched. */
+  cancelClosure(): void {
+    if (this.closingInProgress()) return;
+    this.closingAlert.set(null);
+    this.resolutionNotes.set("");
+  }
+
+  confirmClosure(): void {
+    const alert = this.closingAlert();
+    if (!alert || !this.canConfirmClosure()) return;
+
+    this.store.resolve(alert.id, this.trimmedResolutionNotes(), () => {
+      this.closingAlert.set(null);
+      this.resolutionNotes.set("");
+    });
+  }
+
+  onResolutionNotesInput(value: string): void {
+    this.resolutionNotes.set(value);
   }
 
   activeCount(): number {

@@ -103,7 +103,13 @@ export class HeaderComponent {
     this.notificationStore.acknowledge(alertId);
   }
 
+  /**
+   * Closing requires the confirmation dialog with a mandatory reason
+   * (TB-US-07), so the quick action opens it on the alerts page instead of
+   * closing the alert directly from the notification panel.
+   */
   resolveAlert(alertId: string): void {
-    this.notificationStore.resolve(alertId);
+    this.closeNotifications();
+    this.router.navigate(["/alerts"], { queryParams: { close: alertId } });
   }
 }
