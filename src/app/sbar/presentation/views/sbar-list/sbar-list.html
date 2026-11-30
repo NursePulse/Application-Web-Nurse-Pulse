@@ -158,7 +158,7 @@
         >{{ t.sourceNurseName }} → {{ t.targetNurseName }}</span
       >
       <span class="status-pill" [class]="'status-' + t.status"
-        >{{ t.statusLabel }}</span
+        >{{ t.statusKey | translate }}</span
       >
       <span class="transfer-date"
         >{{ t.transferredAt | date:'dd/MM/yyyy h:mm a' }}</span

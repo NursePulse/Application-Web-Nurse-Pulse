@@ -12,6 +12,10 @@ import {
 import { TranslatePipe } from "@ngx-translate/core";
 import { ViewModeStore } from "@shared/application/view-mode.store";
 import { AuthStore } from "@iam/application/auth.store";
+import {
+  MODULE_LABEL_KEYS,
+  ModuleAccess,
+} from "@shared/application/module-access";
 
 @Component({
   selector: "app-dashboard-view",
@@ -26,6 +30,7 @@ export class DashboardViewComponent implements OnInit {
   protected auditStore = inject(AuditStore);
   protected viewModeStore = inject(ViewModeStore);
   protected authStore = inject(AuthStore);
+  protected moduleAccess = inject(ModuleAccess);
 
   ngOnInit(): void {
     this.patientStore.loadPatients();
@@ -54,42 +59,53 @@ export class DashboardViewComponent implements OnInit {
       .length;
   }
 
+  /** Open (not closed) alerts of one severity. */
+  protected openAlertsBySeverity(severity: AlertSeverity): number {
+    return this.notificationStore
+      .alerts()
+      .filter((a) => a.severity === severity && a.status !== AlertStatus.CLOSED)
+      .length;
+  }
+
   protected criticalAlertsCount(): number {
-    return this.notificationStore
-      .alerts()
-      .filter(
-        (a) =>
-          a.severity === AlertSeverity.CRITICAL &&
-          a.status !== AlertStatus.CLOSED,
-      ).length;
+    return this.openAlertsBySeverity(AlertSeverity.CRITICAL);
   }
 
+  protected highAlertsCount(): number {
+    return this.openAlertsBySeverity(AlertSeverity.HIGH);
+  }
+
+  /** MEDIUM only: HIGH and LOW used to be counted as "moderate" too. */
   protected moderateAlertsCount(): number {
-    return this.notificationStore
-      .alerts()
-      .filter(
-        (a) =>
-          a.severity !== AlertSeverity.CRITICAL &&
-          a.status !== AlertStatus.CLOSED,
-      ).length;
+    return this.openAlertsBySeverity(AlertSeverity.MEDIUM);
   }
 
+  protected lowAlertsCount(): number {
+    return this.openAlertsBySeverity(AlertSeverity.LOW);
+  }
+
+  /** Total entries on the server, not only the loaded page (it used to stop at 100). */
   protected auditMovementsCount(): number {
-    return this.auditStore.logs().length;
+    return this.auditStore.totalElements();
   }
 
+  /** Modules this user can really open (same rules as the sidebar and the backend). */
   protected connectedModulesCount(): number {
-    if (this.viewModeStore.isAdmin()) return 8;
-    if (this.viewModeStore.isDoctor()) return 5;
-    return 6;
+    return this.moduleAccess.modules().length;
   }
 
-  protected lastUpdate(): Date {
-    return (
-      this.auditStore.logs()[0]?.performedAt ??
-      this.notificationStore.alerts()[0]?.triggeredAt ??
-      new Date()
-    );
+  protected connectedModuleLabelKeys(): string[] {
+    return this.moduleAccess.modules().map((module) => MODULE_LABEL_KEYS[module]);
+  }
+
+  /** Most recent real activity, or null when there is none (it used to fall back to "now"). */
+  protected lastUpdate(): Date | null {
+    const dates = [
+      this.auditStore.logs()[0]?.performedAt,
+      this.notificationStore.alerts()[0]?.triggeredAt,
+    ].filter((date): date is Date => date instanceof Date && !isNaN(date.getTime()));
+    if (dates.length === 0) return null;
+    return new Date(Math.max(...dates.map((date) => date.getTime())));
   }
 
   protected latestPatients() {

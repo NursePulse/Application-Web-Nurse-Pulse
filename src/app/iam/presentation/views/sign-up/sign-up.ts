@@ -8,6 +8,26 @@ import { ClinicalRegistrationRole } from "../../../infrastructure/sign-up.reques
 import { LanguageSwitcherComponent } from "@shared/presentation/components/language-switcher/language-switcher";
 
 const PASSWORD_POLICY_PATTERN = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{12,20}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Clinical staff registration age (whole years). Same range as the mobile app. */
+export const MIN_STAFF_AGE = 18;
+export const MAX_STAFF_AGE = 90;
+
+/**
+ * Backend validation messages (EN and ES bundles, see messages*.properties) mapped to
+ * translated keys. The backend's 400 ProblemDetail only carries the messages, not the
+ * field names, so the message text identifies the rule that failed.
+ */
+const BACKEND_VALIDATION_KEYS: { pattern: RegExp; key: string }[] = [
+  { pattern: /between 18 and|entre 18 y/i, key: "access.errors.ageRange" },
+  { pattern: /9-digit phone|telefono de 9/i, key: "access.errors.phoneFormat" },
+  { pattern: /only letters|solo letras/i, key: "access.errors.nameFormat" },
+  { pattern: /valid email|correo valido/i, key: "access.errors.recoveryEmail" },
+  { pattern: /uppercase|mayuscula/i, key: "access.errors.passwordLength" },
+  { pattern: /ROLE_NURSE or ROLE_DOCTOR/i, key: "access.errors.invalidData" },
+  { pattern: /is required|es obligatorio/i, key: "access.errors.required" },
+];
 
 @Component({
   selector: "app-sign-up",
@@ -62,6 +82,10 @@ export class SignUpComponent {
       this.errorKey.set("access.errors.required");
       return;
     }
+    if (username.length < 3 || username.length > 50) {
+      this.errorKey.set("access.errors.usernameLength");
+      return;
+    }
     if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{1,20}$/.test(firstName) ||
       !/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{1,20}$/.test(lastName)) {
       this.errorKey.set("access.errors.nameFormat");
@@ -69,6 +93,18 @@ export class SignUpComponent {
     }
     if (!/^\d{9}$/.test(phone)) {
       this.errorKey.set("access.errors.phoneFormat");
+      return;
+    }
+    if (
+      !Number.isInteger(Number(this.age)) ||
+      Number(this.age) < MIN_STAFF_AGE ||
+      Number(this.age) > MAX_STAFF_AGE
+    ) {
+      this.errorKey.set("access.errors.ageRange");
+      return;
+    }
+    if (!EMAIL_PATTERN.test(email)) {
+      this.errorKey.set("access.errors.recoveryEmail");
       return;
     }
     if (!PASSWORD_POLICY_PATTERN.test(this.password)) {
@@ -88,7 +124,7 @@ export class SignUpComponent {
         firstName,
         lastName,
         phone,
-        age: this.age,
+        age: Number(this.age),
         email,
         role: this.selectedRole,
       })
@@ -99,20 +135,14 @@ export class SignUpComponent {
   }
 
   private toErrorKey(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) {
-        return "access.errors.network";
-      }
-      if (error.status === 409) {
-        return this.toConflictErrorKey(error);
-      }
-      const backendMessage = this.extractBackendMessage(error);
-      if (backendMessage) {
-        return backendMessage;
-      }
-      if (error.status === 400) {
-        return "access.errors.invalidData";
-      }
+    if (!(error instanceof HttpErrorResponse)) return "access.errors.generic";
+    if (error.status === 0) return "access.errors.network";
+    if (error.status === 409) return this.toConflictErrorKey(error);
+    if (error.status === 400 || error.status === 422) {
+      // Never use the raw backend text as a translation key: map it to a known key.
+      const message = this.extractBackendMessage(error) ?? "";
+      const match = BACKEND_VALIDATION_KEYS.find(({ pattern }) => pattern.test(message));
+      return match?.key ?? "access.errors.invalidData";
     }
     return "access.errors.generic";
   }
@@ -128,10 +158,12 @@ export class SignUpComponent {
     return "access.errors.usernameTaken";
   }
 
+  /** Reads ErrorResource (details/message) and ProblemDetail (detail) bodies. */
   private extractBackendMessage(error: HttpErrorResponse): string | null {
     const body = error.error;
+    if (typeof body === "string") return body;
     if (body && typeof body === "object") {
-      return body.details ?? body.message ?? null;
+      return body.details ?? body.detail ?? body.message ?? null;
     }
     return null;
   }

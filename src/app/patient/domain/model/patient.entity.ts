@@ -29,6 +29,11 @@ export class Patient {
     return `${this.firstName} ${this.lastName}`;
   }
 
+  /** i18n key for the status label (patients.status.*). */
+  get statusKey(): string {
+    return `patients.status.${String(this.status).toLowerCase()}`;
+  }
+
   get statusLabel(): string {
     const labels: Record<PatientStatusEnum, string> = {
       [PatientStatusEnum.STABLE]: "Estable",

@@ -16,9 +16,21 @@ import { routes } from "./app.routes";
 const NURSE_PULSE_LANGUAGE_KEY = "nurse-pulse-language";
 type AppLanguage = "es" | "en";
 
-function getStoredLanguage(): AppLanguage {
-  const stored = localStorage.getItem(NURSE_PULSE_LANGUAGE_KEY);
-  return stored === "en" || stored === "es" ? stored : "es";
+/** Default language required by the course statement (en_US). */
+export const DEFAULT_LANGUAGE: AppLanguage = "en";
+
+/**
+ * Returns the language the user picked before (ES/EN selector) or English.
+ * A stored "es" choice is still honoured, so the selector keeps working.
+ */
+export function getStoredLanguage(): AppLanguage {
+  let stored: string | null;
+  try {
+    stored = localStorage.getItem(NURSE_PULSE_LANGUAGE_KEY);
+  } catch {
+    stored = null;
+  }
+  return stored === "en" || stored === "es" ? stored : DEFAULT_LANGUAGE;
 }
 
 function initializeLanguage() {
@@ -44,8 +56,8 @@ export const appConfig: ApplicationConfig = {
         prefix: "i18n/",
         suffix: ".json",
       }),
-      fallbackLang: "es",
-      lang: "es",
+      fallbackLang: DEFAULT_LANGUAGE,
+      lang: DEFAULT_LANGUAGE,
     }),
     provideAppInitializer(initializeLanguage),
   ],

@@ -106,8 +106,11 @@
           >{{ 'dashboard.activeAlerts' | translate }}</span
         >
         <span class="stat-sub"
-          >{{ criticalAlertsCount() }} {{ 'alerts.critical' | translate }} | {{
-          moderateAlertsCount() }} {{ 'alerts.moderate' | translate }}</span
+          data-testid="alerts-by-severity"
+          >{{ criticalAlertsCount() }} {{ 'alerts.severity.critical' | translate }} | {{
+          highAlertsCount() }} {{ 'alerts.severity.high' | translate }} | {{
+          moderateAlertsCount() }} {{ 'alerts.severity.medium' | translate }} | {{
+          lowAlertsCount() }} {{ 'alerts.severity.low' | translate }}</span
         >
       </div>
     </div>
@@ -133,8 +136,8 @@
           >{{ 'dashboard.auditMovements' | translate }}</span
         >
         <span class="stat-sub"
-          >{{ 'dashboard.lastUpdate' | translate }}: {{ lastUpdate() |
-          date:'h:mm a' }}</span
+          >{{ 'dashboard.lastUpdate' | translate }}: {{ lastUpdate() ?
+          (lastUpdate() | date:'dd/MM h:mm a') : '—' }}</span
         >
       </div>
       } @else {
@@ -184,11 +187,9 @@
         <span class="stat-label"
           >{{ 'dashboard.connectedModules' | translate }}</span
         >
-        <span class="stat-sub">
-          @if (viewModeStore.isAdmin()) { {{ 'dashboard.adminModules' |
-          translate }} } @else if (viewModeStore.isDoctor()) { {{
-          'dashboard.doctorModules' | translate }} } @else { {{
-          'dashboard.nurseModules' | translate }} }
+        <span class="stat-sub" data-testid="connected-modules">
+          @for (key of connectedModuleLabelKeys(); track key; let last = $last) {
+          {{ key | translate }}@if (!last) { / } }
         </span>
       </div>
     </div>
@@ -263,7 +264,7 @@
             </td>
             <td>
               <span class="status-badge" [attr.data-status]="patient.status"
-                >{{ patient.statusLabel }}</span
+                >{{ patient.statusKey | translate }}</span
               >
             </td>
             <td>
@@ -324,7 +325,7 @@
 
         <div class="alert-content">
           <span class="alert-patient">{{ alert.patientName }}</span>
-          <span class="alert-detail">{{ alert.title }}</span>
+          <span class="alert-detail">{{ alert.titleKey | translate }}</span>
         </div>
 
         <div class="alert-meta">
@@ -332,7 +333,7 @@
             class="severity-tag"
             [class.tag-critical]="alert.isCritical"
             [class.tag-moderate]="!alert.isCritical"
-            >{{ alert.severityLabel }}</span
+            >{{ alert.severityKey | translate }}</span
           >
           <span class="alert-time"
             >{{ alert.triggeredAt | date:'h:mm a' }}</span

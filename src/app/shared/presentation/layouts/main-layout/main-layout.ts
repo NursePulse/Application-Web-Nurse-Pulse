@@ -1,5 +1,6 @@
 import { Component, inject } from "@angular/core";
 import {
+  RouterLink,
   RouterOutlet,
   ActivatedRoute,
   Router,
@@ -15,7 +16,7 @@ import { ViewModeStore } from "../../../application/view-mode.store";
 @Component({
   selector: "app-main-layout",
   standalone: true,
-  imports: [RouterOutlet, SidebarComponent, HeaderComponent, TranslatePipe],
+  imports: [RouterOutlet, RouterLink, SidebarComponent, HeaderComponent, TranslatePipe],
   templateUrl: "./main-layout.html",
   styleUrl: "./main-layout.css",
 })

@@ -78,4 +78,10 @@ export class AuditLog {
   get actionLabel(): string {
     return this.action;
   }
+
+  /** i18n key of the action label (audit.actions.*), so it follows the selected language. */
+  get actionKey(): string {
+    const entry = Object.entries(AuditAction).find(([, label]) => label === this.action);
+    return `audit.actions.${entry ? entry[0] : "AUDIT_EXECUTED"}`;
+  }
 }

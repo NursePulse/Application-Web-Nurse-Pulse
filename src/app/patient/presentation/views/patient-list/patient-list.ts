@@ -2,7 +2,11 @@ import { Component, inject, OnInit, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { PatientStore } from "../../../application/patient.store";
 import { Router } from "@angular/router";
-import { TranslatePipe } from "@ngx-translate/core";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
+import {
+  MIN_BIRTH_DATE,
+  validatePatientForm,
+} from "../../../domain/services/patient-form.validation";
 import { AuthStore } from "@iam/application/auth.store";
 import { UsersStore } from "@iam/application/users.store";
 import {
@@ -10,9 +14,6 @@ import {
   PatientStatusEnum,
 } from "../../../domain/model/patient.entity";
 
-const NAME_PATTERN = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+$/;
-const DOCUMENT_PATTERN = /^[0-9]+$/;
-const MIN_BIRTH_DATE = "1930-01-01";
 
 @Component({
   selector: "app-patient-list",
@@ -26,6 +27,7 @@ export class PatientListComponent implements OnInit {
   protected usersStore = inject(UsersStore);
   private router = inject(Router);
   private authStore = inject(AuthStore);
+  private translate = inject(TranslateService);
 
   protected readonly minBirthDate = MIN_BIRTH_DATE;
   protected readonly maxBirthDate = this.todayLocalDate();
@@ -152,9 +154,7 @@ export class PatientListComponent implements OnInit {
   dischargePatient(patientId: string): void {
     this.closeMenu();
 
-    const confirmed = confirm(
-      "¿Seguro que deseas dar de alta a este paciente?",
-    );
+    const confirmed = confirm(this.translate.instant("patients.confirmDischarge"));
     if (!confirmed) return;
 
     this.store.dischargePatient(patientId);
@@ -164,7 +164,7 @@ export class PatientListComponent implements OnInit {
     if (!this.canDeletePatient()) return;
     this.closeMenu();
 
-    const confirmed = confirm("¿Seguro que deseas eliminar este paciente?");
+    const confirmed = confirm(this.translate.instant("patients.confirmDelete"));
     if (!confirmed) return;
 
     this.store.deletePatient(patientId);
@@ -177,7 +177,13 @@ export class PatientListComponent implements OnInit {
     const editingId = this.editingPatientId();
 
     if (!editingId && !this.canCreatePatient()) {
-      this.errorMessage.set("No tienes permiso para admitir pacientes.");
+      this.errorMessage.set(this.translate.instant("patients.validation.forbidden"));
+      return;
+    }
+
+    const validationKey = validatePatientForm(this.form, this.maxBirthDate);
+    if (validationKey) {
+      this.errorMessage.set(this.translate.instant(validationKey));
       return;
     }
 
@@ -190,45 +196,7 @@ export class PatientListComponent implements OnInit {
       );
 
     if (documentExists) {
-      this.errorMessage.set("Ya existe un paciente con ese documento.");
-      return;
-    }
-
-    if (
-      !this.form.firstName.trim() ||
-      !this.form.lastName.trim() ||
-      !this.form.documentNumber.trim() ||
-      !this.form.roomNumber.trim() ||
-      !this.form.bedNumber.trim() ||
-      !this.form.diagnosis.trim() ||
-      !this.form.attendingPhysician.trim()
-    ) {
-      this.errorMessage.set(
-        "Completa nombres, apellidos, documento, diagnóstico, habitación, cama y médico.",
-      );
-      return;
-    }
-
-    if (
-      !NAME_PATTERN.test(this.form.firstName.trim()) ||
-      !NAME_PATTERN.test(this.form.lastName.trim())
-    ) {
-      this.errorMessage.set("Nombres y apellidos solo pueden contener letras.");
-      return;
-    }
-
-    if (!DOCUMENT_PATTERN.test(this.form.documentNumber.trim())) {
-      this.errorMessage.set("El documento clínico solo puede contener números.");
-      return;
-    }
-
-    if (this.form.birthDate < MIN_BIRTH_DATE) {
-      this.errorMessage.set("La fecha de nacimiento no puede ser anterior a 1930.");
-      return;
-    }
-
-    if (this.form.birthDate > this.maxBirthDate) {
-      this.errorMessage.set("La fecha de nacimiento no puede ser futura.");
+      this.errorMessage.set(this.translate.instant("patients.validation.duplicateDocument"));
       return;
     }
 

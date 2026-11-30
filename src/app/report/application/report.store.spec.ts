@@ -52,7 +52,10 @@ describe("ReportStore", () => {
           provide: NotificationApiEndpoint,
           useValue: { getAll: () => of(alerts) },
         },
-        { provide: AuditApiEndpoint, useValue: { getAll: () => of([]) } },
+        {
+          provide: AuditApiEndpoint,
+          useValue: { getPage: () => of({ content: [], page: 0, size: 200, totalElements: 0, totalPages: 0, last: true }) },
+        },
       ],
     });
     return TestBed.inject(ReportStore);

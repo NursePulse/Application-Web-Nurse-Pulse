@@ -5,20 +5,33 @@
       <span class="eyebrow">{{ 'monitoring.eyebrow' | translate }}</span>
       <h2>{{ p.fullName }}</h2>
       <p>
-        ID: {{ p.code }} / DNI: {{ p.documentNumber }} / {{ p.age }} años /
-        Habitación {{ p.roomNumber }} / Cama {{ p.bedNumber }}
+        ID: {{ p.code }} / {{ 'patients.documentCol' | translate }}: {{ p.documentNumber }} / {{ p.age }} {{ 'patients.years' | translate }} /
+        {{ 'patients.roomShort' | translate }} {{ p.roomNumber }} / {{ 'patients.bed' | translate }} {{ p.bedNumber }}
       </p>
     </div>
 
-    <button class="btn-secondary" (click)="goBack()">
-      {{ 'monitoring.back' | translate }}
-    </button>
+    <div class="hero-buttons">
+      @if (experimentTaskId()) {
+      <button
+        class="btn-secondary"
+        type="button"
+        data-testid="info-found"
+        [disabled]="infoFoundMarked()"
+        (click)="markInfoFound()"
+      >
+        {{ (infoFoundMarked() ? 'monitoring.infoFoundDone' : 'monitoring.infoFound') | translate }}
+      </button>
+      }
+      <button class="btn-secondary" (click)="goBack()">
+        {{ 'monitoring.back' | translate }}
+      </button>
+    </div>
   </div>
 
   <div class="summary-grid">
     <div class="summary-card">
       <span>{{ 'common.status' | translate }}</span>
-      <strong>{{ p.statusLabel }}</strong>
+      <strong>{{ p.statusKey | translate }}</strong>
     </div>
 
     <div class="summary-card">
@@ -101,14 +114,14 @@
       @for (alert of patientAlerts(); track alert.id) {
       <div class="alert-row" [class.critical]="alert.isCritical">
         <div>
-          <strong>{{ alert.title }}</strong>
+          <strong>{{ alert.titleKey | translate }}</strong>
           <p>{{ alert.message }}</p>
           <span>{{ alert.triggeredAt | date:'dd/MM/yyyy h:mm a' }}</span>
         </div>
 
         <div class="alert-meta">
-          <span class="severity-tag">{{ alert.severityLabel }}</span>
-          <span class="status-chip">{{ alert.statusLabel }}</span>
+          <span class="severity-tag">{{ alert.severityKey | translate }}</span>
+          <span class="status-chip">{{ alert.statusKey | translate }}</span>
         </div>
       </div>
       } @empty {

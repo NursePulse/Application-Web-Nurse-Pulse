@@ -61,7 +61,12 @@ export class ReportStore {
               .pipe(catchError(() => of([]))),
             sbarTransfers: sbarTransfers$,
             alerts: this.alertsApi.getAll().pipe(catchError(() => of([]))),
-            auditLogs: this.auditApi.getAll().pipe(catchError(() => of([]))),
+            auditLogs: this.auditApi
+              .getPage({ page: 0, size: 200 })
+              .pipe(
+                map((page) => page.content),
+                catchError(() => of([])),
+              ),
           });
         }),
         finalize(() => this.generating.set(false)),

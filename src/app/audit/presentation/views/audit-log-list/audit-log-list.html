@@ -5,8 +5,8 @@
       <h2>{{ 'audit.title' | translate }}</h2>
       <p>{{ 'audit.subtitle' | translate }}</p>
     </div>
-    <div class="hero-pill">
-      {{ store.logs().length }} {{ 'audit.movements' | translate }}
+    <div class="hero-pill" data-testid="audit-total">
+      {{ store.totalElements() }} {{ 'audit.movements' | translate }}
     </div>
     <button
       class="btn-secondary"
@@ -17,7 +17,73 @@
     </button>
   </div>
 
+  <form class="card audit-filters" (ngSubmit)="applyFilters()" data-testid="audit-filters">
+    <label class="filter-field">
+      <span>{{ 'common.action' | translate }}</span>
+      <select name="actionType" [(ngModel)]="form.actionType" data-testid="filter-action">
+        <option value="">{{ 'audit.filters.all' | translate }}</option>
+        @for (action of actionTypes; track action) {
+        <option [value]="action">{{ ('audit.actionTypes.' + action) | translate }}</option>
+        }
+      </select>
+    </label>
+    <label class="filter-field">
+      <span>{{ 'audit.filters.entity' | translate }}</span>
+      <select name="entityType" [(ngModel)]="form.entityType" data-testid="filter-entity">
+        <option value="">{{ 'audit.filters.all' | translate }}</option>
+        @for (entity of entityTypes; track entity) {
+        <option [value]="entity">{{ ('audit.entityTypes.' + entity) | translate }}</option>
+        }
+      </select>
+    </label>
+    <label class="filter-field">
+      <span>{{ 'common.user' | translate }}</span>
+      <input
+        name="performedBy"
+        [(ngModel)]="form.performedBy"
+        [placeholder]="'audit.filters.userPlaceholder' | translate"
+        data-testid="filter-user"
+      />
+    </label>
+    <label class="filter-field">
+      <span>{{ 'audit.filters.from' | translate }}</span>
+      <input type="date" name="from" [(ngModel)]="form.from" data-testid="filter-from" />
+    </label>
+    <label class="filter-field">
+      <span>{{ 'audit.filters.to' | translate }}</span>
+      <input type="date" name="to" [(ngModel)]="form.to" data-testid="filter-to" />
+    </label>
+    <div class="filter-actions">
+      <button class="btn-secondary" type="button" (click)="clearFilters()">
+        {{ 'audit.filters.clear' | translate }}
+      </button>
+      <button class="btn-apply" type="submit" data-testid="filter-apply">
+        {{ 'audit.filters.apply' | translate }}
+      </button>
+    </div>
+    @if (dateRangeInvalid()) {
+    <p class="filter-error" role="alert">{{ 'audit.filters.invalidRange' | translate }}</p>
+    }
+  </form>
+
   <div class="card">
+    <div class="table-toolbar">
+      <input
+        class="search-input"
+        type="search"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+        name="search"
+        [placeholder]="'audit.filters.searchPlaceholder' | translate"
+        data-testid="audit-search"
+      />
+      <span class="order-hint">{{ 'audit.orderHint' | translate }}</span>
+    </div>
+
+    @if (store.loadError()) {
+    <div class="filter-error" role="alert">{{ 'audit.loadError' | translate }}</div>
+    }
+
     <table class="data-table">
       <thead>
         <tr>
@@ -30,22 +96,46 @@
       </thead>
 
       <tbody>
-        @for (log of store.logs(); track log.id) {
-        <tr>
+        @for (log of visibleLogs(); track log.id) {
+        <tr data-testid="audit-row">
           <td><span class="audit-code">{{ log.code }}</span></td>
-          <td class="audit-action">{{ log.actionLabel }}</td>
+          <td class="audit-action">{{ log.actionKey | translate }}</td>
           <td class="audit-desc">{{ log.description }}</td>
           <td>{{ log.username }}</td>
-          <td>{{ log.performedAt | date:'dd/MM/yyyy h:mm a' }}</td>
+          <td>{{ log.performedAt | date:'dd/MM/yyyy h:mm:ss a' }}</td>
         </tr>
         } @empty {
         <tr>
           <td colspan="5">
-            <div class="empty-state">{{ 'audit.empty' | translate }}</div>
+            <div class="empty-state">{{ (store.loading() ? 'audit.loading' : 'audit.empty') | translate }}</div>
           </td>
         </tr>
         }
       </tbody>
     </table>
+
+    <nav class="pagination" [attr.aria-label]="'audit.pagination' | translate">
+      <button
+        class="btn-secondary"
+        type="button"
+        data-testid="page-prev"
+        [disabled]="!store.hasPrevious() || store.loading()"
+        (click)="previousPage()"
+      >
+        {{ 'audit.previous' | translate }}
+      </button>
+      <span data-testid="page-indicator">
+        {{ 'audit.pageOf' | translate: { page: store.page() + 1, total: store.totalPages() || 1 } }}
+      </span>
+      <button
+        class="btn-secondary"
+        type="button"
+        data-testid="page-next"
+        [disabled]="!store.hasNext() || store.loading()"
+        (click)="nextPage()"
+      >
+        {{ 'audit.next' | translate }}
+      </button>
+    </nav>
   </div>
 </div>

@@ -1,3 +1,4 @@
+import { AnalyticsService } from "@shared/application/analytics.service";
 import { Component, inject, OnInit, signal } from "@angular/core";
 import { DatePipe } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -5,6 +6,7 @@ import { VitalSignStore } from "../../../application/vital-sign.store";
 import { PatientStore } from "@patient/application/patient.store";
 import { AuthStore } from "@iam/application/auth.store";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
+import { validateVitalSignForm } from "../../../domain/services/vital-sign-form.validation";
 
 @Component({
   selector: "app-vital-sign-list",
@@ -34,8 +36,15 @@ export class VitalSignListComponent implements OnInit {
     return this.authStore.hasAnyRole(["ROLE_NURSE", "ROLE_ADMIN"]);
   }
 
+  private readonly analytics = inject(AnalyticsService, { optional: true });
+  private formOpenedAt = 0;
+  private validationErrors = 0;
+
   openForm(): void {
     if (!this.canRecordVitalSigns()) return;
+    this.formOpenedAt = Date.now();
+    this.validationErrors = 0;
+    this.analytics?.track("vital_signs_form_opened");
     this.errorMessage.set(null);
     this.form = this.emptyForm();
     this.showForm.set(true);
@@ -49,13 +58,24 @@ export class VitalSignListComponent implements OnInit {
   save(): void {
     if (this.store.saving()) return;
     if (!this.canRecordVitalSigns()) {
-      this.errorMessage.set("No tienes permiso para registrar signos vitales.");
+      this.errorMessage.set(this.translate.instant("vitals.validation.forbidden"));
       return;
     }
     this.errorMessage.set(this.validateForm());
-    if (this.errorMessage()) return;
+    if (this.errorMessage()) {
+      this.validationErrors++;
+      return;
+    }
 
-    this.store.recordVitalSign(this.form, () => this.cancelForm());
+    const openedAt = this.formOpenedAt;
+    const validationErrors = this.validationErrors;
+    this.store.recordVitalSign(this.form, () => {
+      this.analytics?.track("vital_signs_submitted", {
+        validation_errors: validationErrors,
+        duration_ms: openedAt ? Date.now() - openedAt : null,
+      });
+      this.cancelForm();
+    });
   }
 
   private emptyForm() {
@@ -71,22 +91,7 @@ export class VitalSignListComponent implements OnInit {
   }
 
   private validateForm(): string | null {
-    if (!this.form.patientId)
-      return this.translate.instant("vitals.validation.patientRequired");
-    if (this.form.heartRate < 20 || this.form.heartRate > 250)
-      return this.translate.instant("vitals.validation.heartRate");
-    if (this.form.respiratoryRate < 5 || this.form.respiratoryRate > 80)
-      return this.translate.instant("vitals.validation.respiratoryRate");
-    if (this.form.systolic < 50 || this.form.systolic > 260)
-      return this.translate.instant("vitals.validation.systolic");
-    if (this.form.diastolic < 30 || this.form.diastolic > 180)
-      return this.translate.instant("vitals.validation.diastolic");
-    if (this.form.systolic <= this.form.diastolic)
-      return this.translate.instant("vitals.validation.bloodPressure");
-    if (this.form.oxygenSaturation < 0 || this.form.oxygenSaturation > 100)
-      return this.translate.instant("vitals.validation.oxygen");
-    if (this.form.temperature < 30 || this.form.temperature > 45)
-      return this.translate.instant("vitals.validation.temperature");
-    return null;
+    const key = validateVitalSignForm(this.form);
+    return key ? this.translate.instant(key) : null;
   }
 }

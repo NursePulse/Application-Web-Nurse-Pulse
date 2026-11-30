@@ -36,6 +36,15 @@ export class AuthStore {
   );
   readonly loading = signal(false);
 
+  constructor() {
+    // WEB-10: the view mode (sidebar, dashboard, header) must always match the real
+    // role of the restored session, not a value left in localStorage by someone else.
+    const restored = this.currentUser();
+    if (restored) {
+      this.viewModeStore.setMode(ROLE_TO_VIEW_MODE[restored.primaryRole]);
+    }
+  }
+
   signIn(request: SignInRequest): Observable<User> {
     this.loading.set(true);
     return this.api.signIn(request).pipe(

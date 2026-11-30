@@ -1,3 +1,7 @@
+import {
+  AnalyticsService,
+  toPatientRef,
+} from "@shared/application/analytics.service";
 import { Component, computed, inject, OnInit, signal } from "@angular/core";
 import { DatePipe } from "@angular/common";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
@@ -33,7 +37,13 @@ export class PatientMonitoringComponent implements OnInit {
   protected sbarStore = inject(SbarStore);
   protected auditStore = inject(AuditStore);
 
+  private readonly analytics = inject(AnalyticsService, { optional: true });
+  private openedAt = Date.now();
+
   patient = signal<Patient | null>(null);
+  /** Experiment task id from ?task=..., enables the "information found" marker (info_found). */
+  readonly experimentTaskId = signal<string | null>(null);
+  readonly infoFoundMarked = signal(false);
 
   protected patientVitals = computed(() =>
     this.vitalSignStore
@@ -71,6 +81,10 @@ export class PatientMonitoringComponent implements OnInit {
     const id = this.route.snapshot.paramMap.get("id");
     if (!id) return;
 
+    this.openedAt = Date.now();
+    this.experimentTaskId.set(this.route.snapshot.queryParamMap.get("task"));
+    this.analytics?.track("patient_monitoring_opened", { patient_ref: toPatientRef(id) });
+
     const cached = this.patientStore.patients().find((p) => p.id === id);
     if (cached) {
       this.patient.set(cached);
@@ -81,6 +95,17 @@ export class PatientMonitoringComponent implements OnInit {
     this.patientApi.getById(id).subscribe((found) => {
       this.patient.set(PatientAssembler.toEntity(found));
       this.vitalSignStore.loadByPatientId(id);
+    });
+  }
+
+  /** Participant marks that the requested information was located (M-03 / H-03). */
+  markInfoFound(): void {
+    const taskId = this.experimentTaskId();
+    if (!taskId || this.infoFoundMarked()) return;
+    this.infoFoundMarked.set(true);
+    this.analytics?.track("info_found", {
+      task_id: taskId,
+      duration_ms: Date.now() - this.openedAt,
     });
   }
 

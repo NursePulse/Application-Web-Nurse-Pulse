@@ -82,7 +82,7 @@
       <span>{{ 'sidebar.patients' | translate }}</span>
     </a>
 
-    @if (viewModeStore.isAdmin() || viewModeStore.isNurse()) {
+    @if (access.canSee('vitalSigns')) {
     <a routerLink="/vital-signs" routerLinkActive="active" class="nav-item">
       <svg
         class="nav-icon"
@@ -112,7 +112,7 @@
       <span>{{ 'sidebar.clinicalEvents' | translate }}</span>
     </a>
 
-    @if (viewModeStore.isAdmin() || viewModeStore.isNurse()) {
+    @if (access.canSee('sbar')) {
     <a routerLink="/sbar" routerLinkActive="active" class="nav-item">
       <svg
         class="nav-icon"
@@ -144,7 +144,7 @@
       <span>{{ 'sidebar.alerts' | translate }}</span>
     </a>
 
-    @if (viewModeStore.isAdmin() || viewModeStore.isDoctor()) {
+    @if (access.canSee('reports')) {
     <a routerLink="/reports" routerLinkActive="active" class="nav-item">
       <svg
         class="nav-icon"
@@ -159,6 +159,7 @@
       </svg>
       <span>{{ 'sidebar.reports' | translate }}</span>
     </a>
+    } @if (access.canSee('audit')) {
     <a routerLink="/audit" routerLinkActive="active" class="nav-item">
       <svg
         class="nav-icon"
@@ -173,7 +174,7 @@
       </svg>
       <span>{{ 'sidebar.audit' | translate }}</span>
     </a>
-    } @if (viewModeStore.isAdmin()) {
+    } @if (access.canSee('users')) {
     <a routerLink="/users" routerLinkActive="active" class="nav-item">
       <svg
         class="nav-icon"

@@ -132,28 +132,42 @@
       <button
         class="filter-btn"
         [class.active]="selectedFilter() === 'Todas'"
-        (click)="selectedFilter.set('Todas')"
+        (click)="selectFilter('Todas')"
       >
         {{ 'alerts.all' | translate }}
       </button>
       <button
         class="filter-btn"
         [class.active]="selectedFilter() === 'Críticas'"
-        (click)="selectedFilter.set('Críticas')"
+        (click)="selectFilter('Críticas')"
       >
         {{ 'alerts.critical' | translate }}
       </button>
       <button
         class="filter-btn"
+        [class.active]="selectedFilter() === 'Altas'"
+        (click)="selectFilter('Altas')"
+      >
+        {{ 'alerts.high' | translate }}
+      </button>
+      <button
+        class="filter-btn"
         [class.active]="selectedFilter() === 'Moderadas'"
-        (click)="selectedFilter.set('Moderadas')"
+        (click)="selectFilter('Moderadas')"
       >
         {{ 'alerts.moderate' | translate }}
       </button>
       <button
         class="filter-btn"
+        [class.active]="selectedFilter() === 'Bajas'"
+        (click)="selectFilter('Bajas')"
+      >
+        {{ 'alerts.low' | translate }}
+      </button>
+      <button
+        class="filter-btn"
         [class.active]="selectedFilter() === 'Cerradas'"
-        (click)="selectedFilter.set('Cerradas')"
+        (click)="selectFilter('Cerradas')"
       >
         {{ 'alerts.closed' | translate }}
       </button>
@@ -189,17 +203,17 @@
           </svg>
         </div>
         <span class="sev-tag" [class]="a.isCritical ? 'tag-crit' : 'tag-mod'"
-          >{{ a.severityLabel }}</span
+          >{{ a.severityKey | translate }}</span
         >
       </div>
 
       <h3>{{ a.patientName }}</h3>
-      <p class="alert-title">{{ a.title }}</p>
+      <p class="alert-title">{{ a.titleKey | translate }}</p>
       <p class="alert-msg">{{ a.message }}</p>
 
       <div class="status-line">
         <span>{{ 'common.status' | translate }}</span>
-        <strong [attr.data-status]="a.status">{{ a.statusLabel }}</strong>
+        <strong [attr.data-status]="a.status">{{ a.statusKey | translate }}</strong>
       </div>
 
       @if (a.attendedBy) {
@@ -280,11 +294,11 @@
         </div>
         <div>
           <dt>{{ 'common.type' | translate }}</dt>
-          <dd>{{ alert.title }} · {{ alert.severityLabel }}</dd>
+          <dd>{{ alert.titleKey | translate }} · {{ alert.severityKey | translate }}</dd>
         </div>
         <div>
           <dt>{{ 'common.status' | translate }}</dt>
-          <dd>{{ alert.statusLabel }}</dd>
+          <dd>{{ alert.statusKey | translate }}</dd>
         </div>
       </dl>
 

@@ -11,7 +11,7 @@ describe("AuditStore clinical registration", () => {
   let roles: UserRole[];
   let api: {
     create: ReturnType<typeof vi.fn>;
-    getAll: ReturnType<typeof vi.fn>;
+    getPage: ReturnType<typeof vi.fn>;
     exportPdf: ReturnType<typeof vi.fn>;
   };
 
@@ -19,7 +19,7 @@ describe("AuditStore clinical registration", () => {
     roles = [];
     api = {
       create: vi.fn(() => NEVER),
-      getAll: vi.fn(() => NEVER),
+      getPage: vi.fn(() => NEVER),
       exportPdf: vi.fn(() => NEVER),
     };
 
@@ -96,7 +96,7 @@ describe("AuditStore clinical registration", () => {
     store.exportPdf();
 
     expect(api.exportPdf).toHaveBeenCalledTimes(1);
-    expect(api.getAll).toHaveBeenCalledTimes(1);
+    expect(api.getPage).toHaveBeenCalledTimes(1);
     expect(store.exportingPdf()).toBe(false);
   });
 
@@ -107,5 +107,51 @@ describe("AuditStore clinical registration", () => {
     store.exportPdf();
 
     expect(api.exportPdf).not.toHaveBeenCalled();
+  });
+
+  // WEB-07: paging, server-side filters and chronological order.
+  it("loads one server page with the filters and exposes the real total", () => {
+    roles.push("ROLE_DOCTOR");
+    api.getPage.mockReturnValue(
+      of({
+        content: [
+          { id: 7, entityType: "ALERT", entityId: "1", actionType: "UPDATE", performedBy: "doctor.a", performedAt: "2026-11-30T10:00:00Z" },
+          { id: 9, entityType: "ALERT", entityId: "1", actionType: "UPDATE", performedBy: "doctor.a", performedAt: "2026-11-30T10:00:00Z" },
+          { id: 8, entityType: "ALERT", entityId: "2", actionType: "UPDATE", performedBy: "doctor.a", performedAt: "2026-11-30T11:00:00Z" },
+        ],
+        page: 1,
+        size: 20,
+        totalElements: 43,
+        totalPages: 3,
+        last: false,
+      }),
+    );
+    const store = TestBed.inject(AuditStore);
+
+    store.loadLogs(
+      { actionType: "UPDATE", entityType: "ALERT", performedBy: " doctor.a ", from: "2026-11-01", to: "2026-11-30" },
+      1,
+    );
+
+    const query = api.getPage.mock.calls[0][0];
+    expect(query).toEqual(
+      expect.objectContaining({ page: 1, size: 20, actionType: "UPDATE", entityType: "ALERT", performedBy: "doctor.a" }),
+    );
+    expect(new Date(query.from).getTime()).toBeLessThan(new Date(query.to).getTime());
+    expect(store.totalElements()).toBe(43);
+    expect(store.totalPages()).toBe(3);
+    expect(store.hasPrevious()).toBe(true);
+    expect(store.hasNext()).toBe(true);
+    // newest first; same timestamp -> higher id first
+    expect(store.logs().map((log) => log.id)).toEqual(["8", "9", "7"]);
+  });
+
+  it("does not send a client timestamp when registering an entry", () => {
+    roles.push("ROLE_NURSE");
+    const store = TestBed.inject(AuditStore);
+
+    store.register(AuditAction.CLINICAL_EVENT_REGISTERED, "Created event");
+
+    expect(api.create.mock.calls[0][0]).not.toHaveProperty("performedAt");
   });
 });

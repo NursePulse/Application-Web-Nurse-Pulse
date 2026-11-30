@@ -1,0 +1,20 @@
+<main class="terms-page">
+  <article class="terms-card">
+    <header class="terms-header">
+      <div>
+        <h1>{{ 'terms.title' | translate }}</h1>
+        <p class="terms-updated">{{ 'terms.updated' | translate }}</p>
+      </div>
+      <app-language-switcher></app-language-switcher>
+    </header>
+    @for (n of sections; track n) {
+    <section>
+      <h2>{{ ('terms.s' + n + '.title') | translate }}</h2>
+      <p>{{ ('terms.s' + n + '.body') | translate }}</p>
+    </section>
+    }
+    <button type="button" class="terms-back" (click)="back()">
+      {{ 'terms.back' | translate }}
+    </button>
+  </article>
+</main>
