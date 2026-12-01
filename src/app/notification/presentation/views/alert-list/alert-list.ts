@@ -1,3 +1,4 @@
+import { AnalyticsService } from "@shared/application/analytics.service";
 import {
   Component,
   computed,
@@ -49,6 +50,9 @@ export class AlertListComponent implements OnInit {
   protected readonly resolutionMaxLength = RESOLUTION_NOTES_MAX_LENGTH;
 
   selectedFilter = signal<AlertFilter>("Todas");
+  private readonly analytics = inject(AnalyticsService, { optional: true });
+  private listOpenedAt = Date.now();
+  private firstAlertTracked = false;
 
   /** Alert shown in the closure confirmation dialog (TB-US-07). */
   readonly closingAlert = signal<Alert | null>(null);
@@ -94,6 +98,9 @@ export class AlertListComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    this.listOpenedAt = Date.now();
+    this.firstAlertTracked = false;
+    this.analytics?.track("alert_list_viewed", { filter: this.selectedFilter() });
     this.store.clearActionError();
     this.store.clearActionNotice();
     const requested = this.route?.snapshot.queryParamMap.get("close");
@@ -159,7 +166,24 @@ export class AlertListComponent implements OnInit {
     );
   }
 
+  selectFilter(filter: AlertFilter): void {
+    if (this.selectedFilter() === filter) return;
+    this.selectedFilter.set(filter);
+    this.analytics?.track("alert_list_viewed", { filter });
+  }
+
+  /** First alert the user acts on since opening the list (M-05 / H-05). */
+  private trackFirstOpened(id: string): void {
+    if (this.firstAlertTracked) return;
+    this.firstAlertTracked = true;
+    this.analytics?.track("alert_first_opened", {
+      severity: this.store.findById(id)?.severity ?? null,
+      duration_ms: Date.now() - this.listOpenedAt,
+    });
+  }
+
   acknowledge(id: string): void {
+    this.trackFirstOpened(id);
     if (this.store.isActionPending(id)) return;
     this.store.acknowledge(id);
   }
@@ -169,6 +193,7 @@ export class AlertListComponent implements OnInit {
     if (!this.canCloseAlerts() || this.store.isActionPending(id)) return;
     const alert = this.store.findById(id);
     if (!alert || alert.status === AlertStatus.CLOSED) return;
+    this.trackFirstOpened(id);
 
     this.store.clearActionError();
     this.resolutionNotes.set("");

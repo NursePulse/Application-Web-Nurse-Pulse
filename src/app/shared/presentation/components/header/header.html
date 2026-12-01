@@ -77,17 +77,17 @@
                   >{{ alert.severity }}</span
                 >
               </div>
-              <p>{{ alert.title }}</p>
+              <p>{{ alert.titleKey | translate }}</p>
               <div class="notification-meta">
                 <small>{{ alert.triggeredAt | date:'short' }}</small>
-                <span>{{ alert.statusLabel }}</span>
+                <span>{{ alert.statusKey | translate }}</span>
               </div>
               <div class="notification-actions">
                 @if (alert.status === AlertStatus.OPEN) {
                 <button type="button" (click)="acknowledgeAlert(alert.id)">
                   {{ 'alerts.acknowledge' | translate }}
                 </button>
-                } @if (canResolveAlerts()) {
+                } @if (canResolveAlerts() && alert.status === AlertStatus.ATTENDED) {
                 <button
                   type="button"
                   class="resolve"

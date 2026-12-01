@@ -302,4 +302,32 @@ describe("AlertListComponent attend and confirmed closure", () => {
       expect(query(root, "resolve-button")).not.toBeNull();
     },
   );
+
+  // WEB-06: one filter per severity, including Low.
+  it("filters active alerts by each severity, including Low", () => {
+    const root = setup(["ROLE_NURSE"], [
+      alertResponse({ id: 1, severity: "CRITICAL" }),
+      alertResponse({ id: 2, severity: "HIGH" }),
+      alertResponse({ id: 3, severity: "MEDIUM" }),
+      alertResponse({ id: 4, severity: "LOW" }),
+    ]);
+    const ids = () =>
+      Array.from(root.querySelectorAll("[data-alert-id]")).map((el) => el.getAttribute("data-alert-id"));
+    const click = (label: string) => {
+      Array.from(root.querySelectorAll<HTMLButtonElement>(".filter-btn"))
+        .find((button) => button.textContent?.trim() === label)!
+        .click();
+      fixture.detectChanges();
+    };
+
+    expect(ids()).toHaveLength(4);
+    click("alerts.critical");
+    expect(ids()).toEqual(["1"]);
+    click("alerts.high");
+    expect(ids()).toEqual(["2"]);
+    click("alerts.moderate");
+    expect(ids()).toEqual(["3"]);
+    click("alerts.low");
+    expect(ids()).toEqual(["4"]);
+  });
 });

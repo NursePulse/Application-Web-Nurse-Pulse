@@ -70,6 +70,10 @@
         <a class="password-recovery-link" routerLink="/forgot-password">
           {{ 'access.forgotPassword' | translate }}
         </a>
+        <p class="access-alt terms-notice">
+          {{ 'terms.signInNotice' | translate }}
+          <a routerLink="/terms" data-testid="terms-link">{{ 'terms.link' | translate }}</a>
+        </p>
       </div>
     </form>
   </section>

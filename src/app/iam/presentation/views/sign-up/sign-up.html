@@ -61,7 +61,7 @@
 
         <label class="form-field">
           <span>{{ 'access.age' | translate }}</span>
-          <input type="number" name="age" [(ngModel)]="age" min="1" max="120"
+          <input type="number" name="age" [(ngModel)]="age" min="18" max="90" step="1"
             [placeholder]="'access.agePlaceholder' | translate" autocomplete="off" required />
         </label>
       </div>
@@ -178,6 +178,11 @@
         {{ 'access.creatingAccount' | translate }} } @else { {{ 'access.signUp'
         | translate }} }
       </button>
+
+      <p class="access-alt terms-notice">
+        {{ 'terms.signUpNotice' | translate }}
+        <a routerLink="/terms" data-testid="terms-link">{{ 'terms.link' | translate }}</a>
+      </p>
 
       <p class="access-alt">
         {{ 'access.haveAccount' | translate }}

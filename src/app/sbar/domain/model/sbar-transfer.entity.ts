@@ -23,6 +23,11 @@ export class SbarTransfer {
     public readonly additionalNotes?: string | null,
   ) {}
 
+  /** i18n key for the status label (sbar.status.*). */
+  get statusKey(): string {
+    return `sbar.status.${String(this.status).toLowerCase()}`;
+  }
+
   get statusLabel(): string {
     const labels: Record<string, string> = {
       PENDING: "Pendiente",

@@ -1,3 +1,4 @@
+import { AnalyticsService } from "@shared/application/analytics.service";
 import { HttpErrorResponse } from "@angular/common/http";
 import { Injectable, inject, signal } from "@angular/core";
 import { finalize } from "rxjs";
@@ -21,7 +22,13 @@ const ALERT_CLOSING_ROLES: UserRole[] = ["ROLE_DOCTOR", "ROLE_ADMIN"];
 /** Same limit the backend enforces on CloseAlertResource.resolutionNotes. */
 export const RESOLUTION_NOTES_MAX_LENGTH = 255;
 
-export type AlertFilter = "Todas" | "Críticas" | "Moderadas" | "Cerradas";
+export type AlertFilter =
+  | "Todas"
+  | "Críticas"
+  | "Altas"
+  | "Moderadas"
+  | "Bajas"
+  | "Cerradas";
 
 export interface AlertActionNotice {
   key: string;
@@ -51,6 +58,7 @@ export class NotificationStore {
   private readonly audit = inject(AuditStore);
   private readonly patientStore = inject(PatientStore);
   private readonly authStore = inject(AuthStore);
+  private readonly analytics = inject(AnalyticsService, { optional: true });
 
   private _alerts = signal<Alert[]>([]);
   readonly alerts = this._alerts.asReadonly();
@@ -149,6 +157,7 @@ export class NotificationStore {
       .subscribe({
         next: (updated) => {
           this.replaceAlert(updated);
+          this.analytics?.track("alert_attended", { severity: String(updated.severity) });
           this._actionNotice.set({
             key: "alerts.attendSuccess",
             params: { id: String(updated.id) },
@@ -226,12 +235,15 @@ export class NotificationStore {
       (a) => a.status !== AlertStatus.CLOSED,
     );
 
-    if (status === "Críticas") {
-      return alerts.filter((a) => a.severity === AlertSeverity.CRITICAL);
-    }
-
-    if (status === "Moderadas") {
-      return alerts.filter((a) => a.severity !== AlertSeverity.CRITICAL);
+    const bySeverity: Partial<Record<AlertFilter, AlertSeverity>> = {
+      Críticas: AlertSeverity.CRITICAL,
+      Altas: AlertSeverity.HIGH,
+      Moderadas: AlertSeverity.MEDIUM,
+      Bajas: AlertSeverity.LOW,
+    };
+    const severity = bySeverity[status];
+    if (severity) {
+      return alerts.filter((a) => a.severity === severity);
     }
 
     return alerts;

@@ -14,6 +14,7 @@ import { SignUpComponent } from "@iam/presentation/views/sign-up/sign-up";
 import { ForgotPasswordComponent } from "@iam/presentation/views/forgot-password/forgot-password";
 import { ResetPasswordComponent } from "@iam/presentation/views/reset-password/reset-password";
 import { UserManagementComponent } from "@iam/presentation/views/user-management/user-management";
+import { TermsComponent } from "@shared/presentation/views/terms/terms";
 import { SubscriptionPlansComponent } from "@subscriptions/presentation/views/subscription-plans/subscription-plans";
 import {
   authGuard,
@@ -40,6 +41,12 @@ export const routes: Routes = [
     component: ForgotPasswordComponent,
     canActivate: [guestGuard],
     data: { titleKey: "access.recoveryTitle" },
+  },
+  {
+    // Public: reachable before and after signing in (WEB-11).
+    path: "terms",
+    component: TermsComponent,
+    data: { titleKey: "terms.title" },
   },
   {
     path: "reset-password",

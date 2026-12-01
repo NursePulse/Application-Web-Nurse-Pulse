@@ -219,7 +219,7 @@
           <td>{{ p.age }} {{ 'patients.years' | translate }}</td>
           <td>
             <span class="status-badge" [attr.data-status]="p.statusLabel"
-              >{{ p.statusLabel }}</span
+              >{{ p.statusKey | translate }}</span
             >
           </td>
           <td>{{ p.roomNumber }}</td>

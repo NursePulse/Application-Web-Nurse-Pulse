@@ -46,6 +46,21 @@ export class Alert {
     public readonly closedAt?: Date,
   ) {}
 
+  /** i18n key for the alert type label (alerts.type.*). */
+  get titleKey(): string {
+    return `alerts.type.${String(this.type ?? "OTHER").toLowerCase()}`;
+  }
+
+  /** i18n key for the severity label (alerts.severity.*). */
+  get severityKey(): string {
+    return `alerts.severity.${String(this.severity ?? "MEDIUM").toLowerCase()}`;
+  }
+
+  /** i18n key for the status label (alerts.status.*). */
+  get statusKey(): string {
+    return `alerts.status.${String(this.status ?? "OPEN").toLowerCase()}`;
+  }
+
   get title(): string {
     const labels: Record<string, string> = {
       CARDIAC: "Alerta cardiaca",

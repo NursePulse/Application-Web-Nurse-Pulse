@@ -1,3 +1,4 @@
+import { AnalyticsService } from "@shared/application/analytics.service";
 import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
@@ -17,6 +18,7 @@ export class SignInComponent {
   private readonly router = inject(Router);
   protected readonly authStore = inject(AuthStore);
 
+  private readonly analytics = inject(AnalyticsService, { optional: true });
   protected username = "";
   protected password = "";
   protected showPassword = false;
@@ -33,7 +35,10 @@ export class SignInComponent {
 
     this.errorKey.set(null);
     this.authStore.signIn({ username, password: this.password }).subscribe({
-      next: () => this.router.navigate(["/dashboard"]),
+      next: (user) => {
+        this.analytics?.track("sign_in_succeeded", { role: user?.primaryRole ?? null });
+        this.router.navigate(["/dashboard"]);
+      },
       error: (error: unknown) => this.errorKey.set(this.toErrorKey(error)),
     });
   }

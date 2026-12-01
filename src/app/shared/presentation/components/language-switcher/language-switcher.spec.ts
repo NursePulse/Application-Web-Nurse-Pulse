@@ -12,19 +12,24 @@ describe("LanguageSwitcherComponent", () => {
       useLanguage(language: string): void;
     };
     component.translate = translate;
-    component.languages = ["es", "en"];
+    component.languages = ["en", "es"];
     component.storageKey = "nurse-pulse-language";
     return { component, translate };
   }
 
   beforeEach(() => localStorage.clear());
 
-  it("offers Spanish and English", () => {
-    expect(create().component.languages).toEqual(["es", "en"]);
+  it("offers English and Spanish", () => {
+    expect(create().component.languages).toEqual(["en", "es"]);
   });
 
-  it("defaults to Spanish when no language is active", () => {
-    expect(create().component.currentLanguage()).toBe("es");
+  // WEB-08: the default language is English (en_US).
+  it("defaults to English when no language is active", () => {
+    expect(create().component.currentLanguage()).toBe("en");
+  });
+
+  it("keeps Spanish when the user selected it before", () => {
+    expect(create("es").component.currentLanguage()).toBe("es");
   });
 
   it("switches the language, remembers it and updates the document", () => {

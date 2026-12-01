@@ -1,0 +1,48 @@
+.terms-page {
+  min-height: 100vh;
+  padding: 32px 16px;
+  background: #f8fafc;
+  display: flex;
+  justify-content: center;
+}
+.terms-card {
+  width: 100%;
+  max-width: 760px;
+  padding: 28px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+}
+.terms-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.terms-header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.terms-updated {
+  margin: 4px 0 16px;
+  color: #64748b;
+  font-size: 13px;
+}
+section h2 {
+  font-size: 15px;
+  margin: 18px 0 6px;
+}
+section p {
+  margin: 0;
+  color: #334155;
+  line-height: 1.55;
+}
+.terms-back {
+  margin-top: 24px;
+  padding: 10px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}

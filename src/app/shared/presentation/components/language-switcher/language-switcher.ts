@@ -13,10 +13,10 @@ type AppLanguage = "es" | "en";
 export class LanguageSwitcherComponent {
   private readonly storageKey = "nurse-pulse-language";
   protected readonly translate = inject(TranslateService);
-  protected readonly languages: AppLanguage[] = ["es", "en"];
+  protected readonly languages: AppLanguage[] = ["en", "es"];
 
   protected currentLanguage(): string {
-    return this.translate.getCurrentLang() || "es";
+    return this.translate.getCurrentLang() || "en";
   }
 
   protected useLanguage(language: AppLanguage): void {

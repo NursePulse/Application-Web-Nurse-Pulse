@@ -1,16 +1,62 @@
-import { Injectable, inject, signal } from "@angular/core";
+import { Injectable, computed, inject, signal } from "@angular/core";
 import {
   AuditAction,
   AuditActionType,
   AuditLog,
   AuditedEntityType,
 } from "../domain/model/audit-log.entity";
-import { AuditApiEndpoint } from "../infrastructure/audit-api-endpoint";
+import {
+  AuditApiEndpoint,
+  AuditLogQuery,
+} from "../infrastructure/audit-api-endpoint";
 import { AuditAssembler } from "../infrastructure/audit-assembler";
 import { AuthStore } from "@iam/application/auth.store";
 import { UserRole } from "@iam/domain/model/user.entity";
 
 const DEFAULT_ACTOR = "Equipo clínico";
+export const AUDIT_PAGE_SIZE = 20;
+
+export interface AuditFilters {
+  actionType: string;
+  entityType: string;
+  performedBy: string;
+  /** yyyy-MM-dd (local date), inclusive. */
+  from: string;
+  /** yyyy-MM-dd (local date), inclusive. */
+  to: string;
+}
+
+export const EMPTY_AUDIT_FILTERS: AuditFilters = {
+  actionType: "",
+  entityType: "",
+  performedBy: "",
+  from: "",
+  to: "",
+};
+
+/** Newest first; entries with the same timestamp keep the server's insertion order (id DESC). */
+export function sortChronologically(logs: AuditLog[]): AuditLog[] {
+  return [...logs].sort((a, b) => {
+    const byTime = b.performedAt.getTime() - a.performedAt.getTime();
+    if (byTime !== 0) return byTime;
+    return Number(b.id) - Number(a.id);
+  });
+}
+
+/** Converts the UI filters (local dates) into the backend query (ISO instants). */
+export function toAuditQuery(filters: AuditFilters, page: number): AuditLogQuery {
+  const startOfDay = (d: string) => new Date(`${d}T00:00:00`).toISOString();
+  const endOfDay = (d: string) => new Date(`${d}T23:59:59.999`).toISOString();
+  return {
+    page,
+    size: AUDIT_PAGE_SIZE,
+    actionType: filters.actionType || null,
+    entityType: filters.entityType || null,
+    performedBy: filters.performedBy.trim() || null,
+    from: filters.from ? startOfDay(filters.from) : null,
+    to: filters.to ? endOfDay(filters.to) : null,
+  };
+}
 const CLINICAL_AUDIT_ROLES: UserRole[] = [
   "ROLE_NURSE",
   "ROLE_DOCTOR",
@@ -25,23 +71,56 @@ export class AuditStore {
   private readonly _logs = signal<AuditLog[]>([]);
   readonly logs = this._logs.asReadonly();
   readonly exportingPdf = signal(false);
+  readonly loading = signal(false);
+  readonly loadError = signal(false);
 
-  loadLogs(): void {
+  private readonly _filters = signal<AuditFilters>({ ...EMPTY_AUDIT_FILTERS });
+  readonly filters = this._filters.asReadonly();
+  private readonly _page = signal(0);
+  readonly page = this._page.asReadonly();
+  private readonly _totalElements = signal(0);
+  /** Total entries matching the filters on the server (not just the loaded page). */
+  readonly totalElements = this._totalElements.asReadonly();
+  private readonly _totalPages = signal(0);
+  readonly totalPages = this._totalPages.asReadonly();
+  readonly hasPrevious = computed(() => this._page() > 0);
+  readonly hasNext = computed(() => this._page() + 1 < this._totalPages());
+
+  /** Loads a page of the audit trail. Without arguments it resets to page 0 with no filters. */
+  loadLogs(filters: AuditFilters = EMPTY_AUDIT_FILTERS, page = 0): void {
     // Backend restricts audit reads to doctors and administrators.
     if (!this.authStore.hasAnyRole(["ROLE_DOCTOR", "ROLE_ADMIN"])) return;
-    this.api.getAll().subscribe((response) => {
-      const logs = AuditAssembler.toEntityList(response).sort(
-        (a, b) => b.performedAt.getTime() - a.performedAt.getTime(),
-      );
-
-      this._logs.set(logs);
+    this._filters.set({ ...filters });
+    this._page.set(Math.max(0, page));
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.api.getPage(toAuditQuery(filters, Math.max(0, page))).subscribe({
+      next: (response) => {
+        this._logs.set(sortChronologically(AuditAssembler.toEntityList(response.content ?? [])));
+        this._totalElements.set(response.totalElements ?? response.content?.length ?? 0);
+        this._totalPages.set(response.totalPages ?? 1);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.loadError.set(true);
+      },
     });
+  }
+
+  applyFilters(filters: AuditFilters): void {
+    this.loadLogs(filters, 0);
+  }
+
+  goToPage(page: number): void {
+    if (page < 0 || (this._totalPages() > 0 && page >= this._totalPages())) return;
+    this.loadLogs(this._filters(), page);
   }
 
   exportPdf(): void {
     if (!this.authStore.hasAnyRole(["ROLE_DOCTOR", "ROLE_ADMIN"])) return;
     this.exportingPdf.set(true);
-    this.api.exportPdf().subscribe({
+    this.api.exportPdf(toAuditQuery(this._filters(), 0)).subscribe({
       next: (blob) => {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -51,19 +130,12 @@ export class AuditStore {
         URL.revokeObjectURL(url);
         this.exportingPdf.set(false);
         // The backend records the export itself; reload so the new entry shows up.
-        this.loadLogs();
+        this.loadLogs(this._filters(), this._page());
       },
       error: () => this.exportingPdf.set(false),
     });
   }
 
-  /**
-   * Registers a client-side audit entry. When the audited entity is known, pass
-   * its real id (and patient) so the entry can be traced back to it; otherwise a
-   * random id is used. performedBy is informative only: the backend always
-   * stores the authenticated user. Alert attend/close are audited by the
-   * backend itself and must not be registered here (avoids duplicates).
-   */
   register(
     action: AuditAction,
     description: string,
@@ -78,8 +150,9 @@ export class AuditStore {
       entityType: context.entityType,
       entityId: target?.entityId || crypto.randomUUID(),
       actionType: context.actionType,
+      // Informative only: the backend stores the authenticated user and, without a
+      // client timestamp, the server time (a skewed client clock broke the order).
       performedBy: this.authStore.user()?.username ?? DEFAULT_ACTOR,
-      performedAt: new Date().toISOString(),
       metadata: {
         description,
         source: "frontend",
@@ -88,10 +161,12 @@ export class AuditStore {
 
     this.api.create(request).subscribe({
       next: (created) => {
-        this._logs.update((list) => [
-          AuditAssembler.toEntity(created),
-          ...list,
-        ]);
+        const filtered = Object.values(this._filters()).some(Boolean);
+        if (this._page() !== 0 || filtered) return;
+        this._logs.update((list) =>
+          sortChronologically([AuditAssembler.toEntity(created), ...list]).slice(0, AUDIT_PAGE_SIZE),
+        );
+        this._totalElements.update((total) => total + 1);
       },
       // Audit persistence must not interrupt the clinical operation that
       // originated the entry. The backend remains the source of truth.

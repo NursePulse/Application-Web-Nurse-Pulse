@@ -1,3 +1,4 @@
+import { AnalyticsService } from "@shared/application/analytics.service";
 import { Component, inject, OnInit, signal } from "@angular/core";
 import { DatePipe } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -47,8 +48,13 @@ export class SbarListComponent implements OnInit {
     return this.authStore.hasAnyRole(["ROLE_NURSE", "ROLE_ADMIN"]);
   }
 
+  private readonly analytics = inject(AnalyticsService, { optional: true });
+  private formOpenedAt = 0;
+
   openForm(): void {
     if (!this.canManageHandovers()) return;
+    this.formOpenedAt = Date.now();
+    this.analytics?.track("sbar_form_opened");
     this.errorMessage.set(null);
     this.backgroundAutofilled.set(false);
     this.form = this.emptyForm();
@@ -100,12 +106,19 @@ export class SbarListComponent implements OnInit {
   save(): void {
     if (this.store.saving()) return;
     if (!this.canManageHandovers()) {
-      this.errorMessage.set("No tienes permiso para registrar traspasos.");
+      this.errorMessage.set(this.translate.instant("sbar.validation.forbidden"));
       return;
     }
     this.errorMessage.set(this.validateForm());
     if (this.errorMessage()) return;
 
+    const fieldsCompleted = [
+      this.form.situation,
+      this.form.background,
+      this.form.assessment,
+      this.form.recommendation,
+    ].filter((value) => !this.fieldIncomplete(value)).length;
+    const openedAt = this.formOpenedAt;
     this.store.registerTransfer(
       {
         ...this.form,
@@ -114,7 +127,13 @@ export class SbarListComponent implements OnInit {
         assessment: this.form.assessment.trim(),
         recommendation: this.form.recommendation.trim(),
       },
-      () => this.cancelForm(),
+      () => {
+        this.analytics?.track("sbar_submitted", {
+          fields_completed: fieldsCompleted,
+          duration_ms: openedAt ? Date.now() - openedAt : null,
+        });
+        this.cancelForm();
+      },
     );
   }
 

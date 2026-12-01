@@ -115,7 +115,8 @@ describe("SignUpComponent", () => {
         expect(getError()).toBe("access.errors.phoneTaken");
     });
 
-    it("shows the real backend message for an unmapped error status", () => {
+    // WEB-04: internal backend text must never be shown or used as a translation key.
+    it("shows the translated generic error instead of the raw backend text for a 500", () => {
         const { component, authStore, getError } = createComponent();
         fillValidForm(component);
         authStore.signUp.mockReturnValue(throwError(() => new HttpErrorResponse({
@@ -125,6 +126,67 @@ describe("SignUpComponent", () => {
 
         component.submit();
 
-        expect(getError()).toBe("Database connection timed out");
+        expect(getError()).toBe("access.errors.generic");
+    });
+
+    it.each([
+        [17, "below the minimum"],
+        [91, "above the maximum"],
+        [30.5, "not a whole number"],
+        [1, "unrealistic (old minimum)"],
+    ])("rejects age %s (%s) without calling the backend", (age) => {
+        const { component, authStore, getError } = createComponent();
+        fillValidForm(component);
+        component.age = age;
+
+        component.submit();
+
+        expect(authStore.signUp).not.toHaveBeenCalled();
+        expect(getError()).toBe("access.errors.ageRange");
+    });
+
+    it.each([18, 90])("accepts the boundary age %s", (age) => {
+        const { component, authStore } = createComponent();
+        fillValidForm(component);
+        component.age = age;
+        authStore.signUp.mockReturnValue(of({}));
+
+        component.submit();
+
+        expect(authStore.signUp).toHaveBeenCalledWith(expect.objectContaining({ age }));
+    });
+
+    it("rejects an invalid email and a too-short username before calling the backend", () => {
+        const { component, authStore, getError } = createComponent();
+        fillValidForm(component);
+        component.email = "maria@example";
+        component.submit();
+        expect(getError()).toBe("access.errors.recoveryEmail");
+
+        fillValidForm(component);
+        component.username = "ab";
+        component.submit();
+        expect(getError()).toBe("access.errors.usernameLength");
+        expect(authStore.signUp).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ["Errors found: must be between 18 and 100", "access.errors.ageRange"],
+        ["Errores encontrados: debe estar entre 18 y 100", "access.errors.ageRange"],
+        ["Errors found: must be a 9-digit phone number", "access.errors.phoneFormat"],
+        ["Errores encontrados: debe ser un correo valido", "access.errors.recoveryEmail"],
+        ["Errors found: must contain at least one uppercase letter and one special character", "access.errors.passwordLength"],
+        ["Errors found: something new", "access.errors.invalidData"],
+    ])("maps the backend 400 ProblemDetail %j to %s", (detail, key) => {
+        const { component, authStore, getError } = createComponent();
+        fillValidForm(component);
+        authStore.signUp.mockReturnValue(throwError(() => new HttpErrorResponse({
+            status: 400,
+            error: { title: "Bad Request", status: 400, detail },
+        })));
+
+        component.submit();
+
+        expect(getError()).toBe(key);
     });
 });
