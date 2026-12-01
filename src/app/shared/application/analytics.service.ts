@@ -16,7 +16,9 @@ export type WebAnalyticsEvent =
   | "audit_log_viewed"
   | "alert_list_viewed"
   | "alert_first_opened"
-  | "alert_attended";
+  | "alert_attended"
+  | "monitoring_trend_param_selected"
+  | "monitoring_trend_range_selected";
 
 export type AnalyticsValue = string | number | boolean | null;
 

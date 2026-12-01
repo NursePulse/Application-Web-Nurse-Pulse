@@ -18,6 +18,25 @@ import { AlertStatus } from "@notification/domain/model/alert.entity";
 import { VitalSign } from "@vital-sign/domain/model/vital-sign.entity";
 import { TranslatePipe } from "@ngx-translate/core";
 
+type TrendParam =
+  | "heartRate"
+  | "respiratoryRate"
+  | "systolic"
+  | "diastolic"
+  | "oxygenSaturation"
+  | "temperature";
+
+type TimeRange = "24h" | "7d" | "30d" | "all";
+
+interface TrendChart {
+  width: number;
+  height: number;
+  min: number;
+  max: number;
+  polyline: string;
+  coords: { x: number; y: number; value: number; recordedAt: Date }[];
+}
+
 @Component({
   selector: "app-patient-monitoring",
   standalone: true,
@@ -72,9 +91,96 @@ export class PatientMonitoringComponent implements OnInit {
     this.patientAlerts().filter((item) => item.status !== AlertStatus.CLOSED),
   );
 
+  /** EC-05: trend parameter selector (TB-US-05). */
+  protected readonly trendParams: {
+    key: TrendParam;
+    labelKey: string;
+    unit: string;
+  }[] = [
+    { key: "heartRate", labelKey: "vitals.hr", unit: "bpm" },
+    { key: "respiratoryRate", labelKey: "vitals.rr", unit: "rpm" },
+    { key: "systolic", labelKey: "vitals.systolic", unit: "mmHg" },
+    { key: "diastolic", labelKey: "vitals.diastolic", unit: "mmHg" },
+    { key: "oxygenSaturation", labelKey: "vitals.spo2", unit: "%" },
+    { key: "temperature", labelKey: "vitals.temperature", unit: "°C" },
+  ];
+  protected readonly timeRanges: { key: TimeRange; labelKey: string }[] = [
+    { key: "24h", labelKey: "monitoring.range24h" },
+    { key: "7d", labelKey: "monitoring.range7d" },
+    { key: "30d", labelKey: "monitoring.range30d" },
+    { key: "all", labelKey: "monitoring.rangeAll" },
+  ];
+
+  readonly selectedTrendParam = signal<TrendParam>("heartRate");
+  readonly selectedTimeRange = signal<TimeRange>("7d");
+
+  /** Chronological (oldest first), filtered by the selected time range. */
+  protected readonly trendVitals = computed<VitalSign[]>(() => {
+    const range = this.selectedTimeRange();
+    const cutoff = PatientMonitoringComponent.cutoffFor(range);
+    return this.patientVitals()
+      .filter((v) => !cutoff || v.recordedAt >= cutoff)
+      .slice()
+      .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
+  });
+
+  protected readonly trendChart = computed<TrendChart | null>(() => {
+    const points = this.trendVitals();
+    if (points.length === 0) return null;
+
+    const param = this.selectedTrendParam();
+    const values = points.map((v) => Number(v[param]));
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min || 1;
+
+    const width = 600;
+    const height = 220;
+    const padding = 24;
+
+    const coords = points.map((v, i) => {
+      const x =
+        points.length === 1
+          ? width / 2
+          : padding + (i / (points.length - 1)) * (width - 2 * padding);
+      const y =
+        height -
+        padding -
+        ((Number(v[param]) - min) / span) * (height - 2 * padding);
+      return { x, y, value: Number(v[param]), recordedAt: v.recordedAt };
+    });
+
+    return {
+      width,
+      height,
+      min,
+      max,
+      polyline: coords.map((c) => `${c.x},${c.y}`).join(" "),
+      coords,
+    };
+  });
+
+  selectTrendParam(param: TrendParam): void {
+    this.selectedTrendParam.set(param);
+    this.analytics?.track("monitoring_trend_param_selected", { param });
+  }
+
+  selectTimeRange(range: TimeRange): void {
+    this.selectedTimeRange.set(range);
+    this.analytics?.track("monitoring_trend_range_selected", { range });
+  }
+
+  private static cutoffFor(range: TimeRange): Date | null {
+    if (range === "all") return null;
+    const now = Date.now();
+    const days = range === "24h" ? 1 : range === "7d" ? 7 : 30;
+    return new Date(now - days * 24 * 60 * 60 * 1000);
+  }
+
   ngOnInit(): void {
     this.patientStore.loadPatients();
     this.vitalSignStore.loadVitalSigns();
+    this.eventStore.loadEvents();
     this.notificationStore.loadAlerts();
     this.auditStore.loadLogs();
 

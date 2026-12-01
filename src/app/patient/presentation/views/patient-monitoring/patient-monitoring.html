@@ -51,6 +51,67 @@
   </div>
 
   <div class="monitoring-grid">
+    <section class="card full-width trends-card">
+      <div class="card-header">
+        <h3>{{ 'monitoring.trends' | translate }}</h3>
+      </div>
+
+      <div class="trend-controls">
+        <div class="trend-param-group">
+          @for (p of trendParams; track p.key) {
+          <button
+            class="filter-btn"
+            type="button"
+            [class.active]="selectedTrendParam() === p.key"
+            (click)="selectTrendParam(p.key)"
+          >
+            {{ p.labelKey | translate }}
+          </button>
+          }
+        </div>
+
+        <div class="trend-range-group">
+          @for (r of timeRanges; track r.key) {
+          <button
+            class="filter-btn range-btn"
+            type="button"
+            [class.active]="selectedTimeRange() === r.key"
+            (click)="selectTimeRange(r.key)"
+          >
+            {{ r.labelKey | translate }}
+          </button>
+          }
+        </div>
+      </div>
+
+      @if (trendChart(); as chart) {
+      <svg
+        class="trend-chart"
+        [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height"
+        preserveAspectRatio="none"
+        data-testid="trend-chart"
+      >
+        <polyline
+          [attr.points]="chart.polyline"
+          fill="none"
+          stroke="#0f766e"
+          stroke-width="2"
+        />
+        @for (c of chart.coords; track $index) {
+        <circle [attr.cx]="c.x" [attr.cy]="c.y" r="3" fill="#0f766e">
+          <title>{{ c.value }} · {{ c.recordedAt | date:'dd/MM/yyyy h:mm a' }}</title>
+        </circle>
+        }
+      </svg>
+      <div class="trend-range-labels">
+        <span>{{ 'monitoring.trendMin' | translate }}: {{ chart.min }}</span>
+        <span>{{ 'monitoring.trendMax' | translate }}: {{ chart.max }}</span>
+      </div>
+      } @else {
+      <div class="empty-state">{{ 'monitoring.noTrendData' | translate }}</div>
+      }
+    </section>
+
     <section class="card">
       <div class="card-header">
         <h3>{{ 'monitoring.vitalsHistory' | translate }}</h3>
@@ -126,6 +187,29 @@
       </div>
       } @empty {
       <div class="empty-state">{{ 'monitoring.noAlerts' | translate }}</div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h3>{{ 'monitoring.clinicalEvents' | translate }}</h3>
+      </div>
+
+      @for (event of patientEvents(); track event.id) {
+      <div class="alert-row" [class.critical]="event.isCritical">
+        <div>
+          <strong>{{ event.title }}</strong>
+          <p>{{ event.description }}</p>
+          <span>{{ event.occurredAt | date:'dd/MM/yyyy h:mm a' }} · {{ event.nurseName }}</span>
+        </div>
+
+        <div class="alert-meta">
+          <span class="severity-tag">{{ event.severity }}</span>
+          <span class="status-chip">{{ event.eventType }}</span>
+        </div>
+      </div>
+      } @empty {
+      <div class="empty-state">{{ 'monitoring.noEvents' | translate }}</div>
       }
     </section>
 
