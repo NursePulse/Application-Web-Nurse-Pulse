@@ -101,6 +101,16 @@
         />
       </label>
 
+      <label class="form-field full-field">
+        <span>{{ 'vitals.observations' | translate }}</span>
+        <textarea
+          name="observations"
+          [(ngModel)]="form.observations"
+          [placeholder]="'vitals.observationsPlaceholder' | translate"
+          maxlength="1000"
+        ></textarea>
+      </label>
+
       <div class="form-help">
         <strong>{{ 'vitals.note' | translate }}</strong> {{ 'vitals.help' |
         translate }}
@@ -130,6 +140,7 @@
           <th>Temp (°C)</th>
           <th>{{ 'dashboard.risk' | translate }}</th>
           <th>{{ 'vitals.registered' | translate }}</th>
+          <th>{{ 'vitals.observations' | translate }}</th>
         </tr>
       </thead>
 
@@ -153,10 +164,11 @@
             >
           </td>
           <td>{{ vs.recordedAt | date:'dd/MM/yyyy h:mm a' }}</td>
+          <td class="observations-cell">{{ vs.observations || '—' }}</td>
         </tr>
         } @empty {
         <tr>
-          <td colspan="8">
+          <td colspan="9">
             <div class="empty-state">{{ 'vitals.empty' | translate }}</div>
           </td>
         </tr>

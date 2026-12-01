@@ -12,4 +12,5 @@ export interface VitalSignResponse {
   temperature: number;
   riskLevel: RiskLevel | string;
   recordedAt: string;
+  observations?: string | null;
 }

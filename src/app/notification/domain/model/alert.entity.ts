@@ -106,4 +106,32 @@ export class Alert {
   get isActive(): boolean {
     return this.status !== AlertStatus.CLOSED;
   }
+
+  /** CSS class suffix distinguishing all four severity levels (EC-06). */
+  get severityClass(): "crit" | "high" | "mod" | "low" {
+    switch (this.severity) {
+      case AlertSeverity.CRITICAL:
+        return "crit";
+      case AlertSeverity.HIGH:
+        return "high";
+      case AlertSeverity.LOW:
+        return "low";
+      default:
+        return "mod";
+    }
+  }
+
+  /** Lower value sorts first: Critical > High > Moderate > Low (EC-06). */
+  get severityPriority(): number {
+    switch (this.severity) {
+      case AlertSeverity.CRITICAL:
+        return 0;
+      case AlertSeverity.HIGH:
+        return 1;
+      case AlertSeverity.LOW:
+        return 3;
+      default:
+        return 2;
+    }
+  }
 }

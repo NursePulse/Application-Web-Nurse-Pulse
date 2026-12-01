@@ -7,4 +7,5 @@ export interface RecordVitalSignRequest {
   oxygenSaturation: number;
   temperature: number;
   recordedAt?: string;
+  observations?: string;
 }

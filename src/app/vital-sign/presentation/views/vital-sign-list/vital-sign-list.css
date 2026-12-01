@@ -107,6 +107,36 @@
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
 }
 
+.form-field textarea {
+  width: 100%;
+  min-height: 70px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #1e293b;
+  background: #ffffff;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+}
+
+.form-field textarea:focus {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+}
+
+.full-field {
+  grid-column: 1 / -1;
+}
+
+.observations-cell {
+  max-width: 220px;
+  color: #64748b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .form-help {
   grid-column: span 2;
   padding: 10px 12px;

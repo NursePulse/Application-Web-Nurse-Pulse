@@ -24,6 +24,8 @@ export const RESOLUTION_NOTES_MAX_LENGTH = 255;
 
 export type AlertFilter =
   | "Todas"
+  | "Activas"
+  | "Atendidas"
   | "Críticas"
   | "Altas"
   | "Moderadas"
@@ -226,9 +228,28 @@ export class NotificationStore {
     return this._alerts().find((alert) => alert.id === alertId);
   }
 
+  /** Severity first (Critical > High > Moderate > Low), then most recent first (EC-06). */
+  private static readonly byPriorityThenDate = (a: Alert, b: Alert): number =>
+    a.severityPriority - b.severityPriority ||
+    b.triggeredAt.getTime() - a.triggeredAt.getTime();
+
   filterBy(status: AlertFilter): Alert[] {
     if (status === "Cerradas") {
-      return this._alerts().filter((a) => a.status === AlertStatus.CLOSED);
+      return this._alerts()
+        .filter((a) => a.status === AlertStatus.CLOSED)
+        .sort((a, b) => b.triggeredAt.getTime() - a.triggeredAt.getTime());
+    }
+
+    if (status === "Activas") {
+      return this._alerts()
+        .filter((a) => a.status === AlertStatus.OPEN)
+        .sort(NotificationStore.byPriorityThenDate);
+    }
+
+    if (status === "Atendidas") {
+      return this._alerts()
+        .filter((a) => a.status === AlertStatus.ATTENDED)
+        .sort(NotificationStore.byPriorityThenDate);
     }
 
     const alerts = this._alerts().filter(
@@ -243,10 +264,12 @@ export class NotificationStore {
     };
     const severity = bySeverity[status];
     if (severity) {
-      return alerts.filter((a) => a.severity === severity);
+      return alerts
+        .filter((a) => a.severity === severity)
+        .sort(NotificationStore.byPriorityThenDate);
     }
 
-    return alerts;
+    return alerts.sort(NotificationStore.byPriorityThenDate);
   }
 
   private resolvePatientName(patientId: string): string {

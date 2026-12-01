@@ -21,6 +21,7 @@ export class VitalSignAssembler {
       Number(response.temperature),
       calculatedRisk,
       new Date(response.recordedAt),
+      response.observations ?? undefined,
     );
   }
 

@@ -87,6 +87,7 @@ export class VitalSignListComponent implements OnInit {
       diastolic: 80,
       oxygenSaturation: 98,
       temperature: 36.5,
+      observations: "",
     };
   }
 

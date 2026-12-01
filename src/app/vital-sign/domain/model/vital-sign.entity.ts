@@ -20,6 +20,7 @@ export class VitalSign {
     public readonly temperature: number,
     public readonly riskLevel: RiskLevel,
     public readonly recordedAt: Date,
+    public readonly observations?: string,
   ) {}
 
   get bloodPressureFormatted(): string {
