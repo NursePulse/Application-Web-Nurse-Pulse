@@ -138,6 +138,20 @@
       </button>
       <button
         class="filter-btn"
+        [class.active]="selectedFilter() === 'Activas'"
+        (click)="selectFilter('Activas')"
+      >
+        {{ 'alerts.active' | translate }}
+      </button>
+      <button
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'Atendidas'"
+        (click)="selectFilter('Atendidas')"
+      >
+        {{ 'alerts.attended' | translate }}
+      </button>
+      <button
+        class="filter-btn"
         [class.active]="selectedFilter() === 'Críticas'"
         (click)="selectFilter('Críticas')"
       >
@@ -180,13 +194,10 @@
       class="alert-card"
       [class.critical]="a.isCritical"
       [attr.data-alert-id]="a.id"
+      [attr.data-severity]="a.severity"
     >
       <div class="alert-top">
-        <div
-          class="alert-icon"
-          [class.crit-icon]="a.isCritical"
-          [class.mod-icon]="!a.isCritical"
-        >
+        <div class="alert-icon" [class]="'icon-' + a.severityClass">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -202,7 +213,7 @@
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
         </div>
-        <span class="sev-tag" [class]="a.isCritical ? 'tag-crit' : 'tag-mod'"
+        <span class="sev-tag" [class]="'tag-' + a.severityClass"
           >{{ a.severityKey | translate }}</span
         >
       </div>

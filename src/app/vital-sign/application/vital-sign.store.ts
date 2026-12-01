@@ -16,6 +16,7 @@ export interface VitalSignForm {
   diastolic: number;
   oxygenSaturation: number;
   temperature: number;
+  observations?: string;
 }
 
 @Injectable({ providedIn: "root" })
@@ -76,6 +77,7 @@ export class VitalSignStore {
       diastolicPressure: Number(form.diastolic),
       oxygenSaturation: Number(form.oxygenSaturation),
       temperature: Number(form.temperature),
+      observations: form.observations?.trim() ? form.observations.trim() : undefined,
     };
 
     this.api.record(request).subscribe({

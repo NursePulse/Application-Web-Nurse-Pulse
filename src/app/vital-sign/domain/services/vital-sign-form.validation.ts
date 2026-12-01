@@ -6,7 +6,11 @@ export interface VitalSignFormValue {
   diastolic: number | null;
   oxygenSaturation: number | null;
   temperature: number | null;
+  observations?: string | null;
 }
+
+/** Same limit the backend enforces on CreateVitalSignRecordResource.observations (EC-03). */
+export const OBSERVATIONS_MAX_LENGTH = 1000;
 
 function isWholeNumberIn(value: number | null, min: number, max: number): boolean {
   if (value === null || value === undefined || (value as unknown) === "") return false;
@@ -33,6 +37,9 @@ export function validateVitalSignForm(form: VitalSignFormValue): string | null {
   const n = Number(t);
   if (Number.isNaN(n) || n < 30 || n > 45 || Math.abs(Math.round(n * 10) - n * 10) > 1e-9) {
     return "vitals.validation.temperature";
+  }
+  if ((form.observations?.length ?? 0) > OBSERVATIONS_MAX_LENGTH) {
+    return "vitals.validation.observationsTooLong";
   }
   return null;
 }
